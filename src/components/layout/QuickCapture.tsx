@@ -1,20 +1,26 @@
 import { useEffect, useState } from 'react'
 import { addDoc, collection } from 'firebase/firestore'
 import { Modal } from '../ui/Modal'
+import { Segmented } from '../ui/Segmented'
+import { fieldCls } from '../ui/formClasses'
 import { useAuth } from '../../hooks/useAuth'
+import { useLabels } from '../../hooks/useLabels'
 import { useUserDoc } from '../../hooks/useUserDoc'
 import { dayKey } from '../../lib/dates'
 import { db } from '../../lib/firebase'
+import { addPlan } from '../../lib/plans'
+import { periodFor, periodRange } from '../../lib/plans-core'
 import { addTask } from '../../lib/tasks'
 import { defaultPriorityId } from '../../lib/tasks-core'
-import { useLabels } from '../../hooks/useLabels'
 import { toast } from '../../lib/toast'
 import { safeWrite } from '../../lib/write'
+import type { Horizon } from '../../types'
 
-type Kind = 'todo' | 'expense' | 'thought'
+type Kind = 'todo' | 'plan' | 'expense' | 'thought'
 
 const TABS: { kind: Kind; label: string; hint: string }[] = [
   { kind: 'todo', label: 'to-do', hint: 'lands in to do' },
+  { kind: 'plan', label: 'plan', hint: 'a goal with a deadline' },
   { kind: 'expense', label: 'expense', hint: 'start with the amount, like 120 chai' },
   { kind: 'thought', label: 'thought', hint: 'parks it for the daily review' },
 ]
@@ -25,8 +31,11 @@ export function QuickCapture() {
   const { settings } = useUserDoc()
   const [open, setOpen] = useState(false)
   const [kind, setKind] = useState<Kind>('todo')
-  const priorities = useLabels('priority')
+  const [horizon, setHorizon] = useState<Horizon>('week')
+  const [deadline, setDeadline] = useState('')
   const [text, setText] = useState('')
+  const priorities = useLabels('priority')
+  const money = useLabels('money')
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -47,33 +56,42 @@ export function QuickCapture() {
   const close = () => {
     setOpen(false)
     setText('')
+    setDeadline('')
   }
+
+  const today = dayKey(new Date(), settings.dayStartHour)
+  const endOfPeriod = periodRange(horizon, periodFor(horizon, today, settings.weekStartsOn), settings.weekStartsOn).end
+  const due = deadline || endOfPeriod
 
   const submit = async () => {
     const value = text.trim()
     const uid = user?.uid
     if (!value || !uid) return
-    const today = dayKey(new Date(), settings.dayStartHour)
 
     if (kind === 'todo') {
       // a timestamp as order puts new captures at the end of their group
       const ok = await addTask(uid, { title: value, order: Date.now(), priorityId: defaultPriorityId(priorities.active) })
       if (!ok) return
       toast('added to your list.')
+    } else if (kind === 'plan') {
+      const ok = await addPlan(uid, { title: value, horizon, period: periodFor(horizon, due, settings.weekStartsOn), deadline: due })
+      if (!ok) return
+      toast('plan added.')
     } else if (kind === 'expense') {
-      const m = value.match(/^₹?\s*(\d[\d,]*)\s*(.*)$/)
+      const m = value.match(/^\D{0,4}?\s*(\d[\d,]*)\s*(.*)$/)
       if (!m) {
         toast('start with an amount, like “120 chai”.')
         return
       }
       const amount = parseInt(m[1].replace(/,/g, ''), 10)
-      const ok = await safeWrite(() => addDoc(collection(db, 'users', uid, 'expenses'), { date: today, ts: new Date().getTime(), amount, cat: 'other', note: m[2].trim() }))
+      const labelId = money.active.find((l) => l.id === 'money-other')?.id ?? money.active[0]?.id ?? 'money-other'
+      const ok = await safeWrite(() => addDoc(collection(db, 'users', uid, 'expenses'), { date: today, ts: new Date().getTime(), amount, labelId, note: m[2].trim() }))
       if (!ok) return
       toast('expense logged.')
     } else {
       const ok = await safeWrite(() => addDoc(collection(db, 'users', uid, 'parked'), { text: value, createdAt: new Date().getTime(), cleared: false }))
       if (!ok) return
-      toast('parked. it will be waiting at shutdown.')
+      toast('parked. it will be waiting in your review.')
     }
     close()
   }
@@ -109,6 +127,24 @@ export function QuickCapture() {
           placeholder="type it, press enter"
           className="min-h-[56px] rounded-btn bg-ink border-[1.5px] border-line-strong px-4 text-base text-text"
         />
+        {kind === 'plan' && (
+          <div className="flex flex-wrap items-center gap-3">
+            <Segmented
+              label="Horizon"
+              value={horizon}
+              onChange={(h) => {
+                setHorizon(h)
+                setDeadline('')
+              }}
+              options={[
+                { value: 'day', label: 'today' },
+                { value: 'week', label: 'this week' },
+                { value: 'month', label: 'this month' },
+              ]}
+            />
+            <input type="date" aria-label="deadline" value={due} onChange={(e) => setDeadline(e.target.value)} className={`${fieldCls} !w-44 font-mono`} />
+          </div>
+        )}
         <div className="flex justify-between font-mono text-[11px] text-muted">
           <span>{TABS.find((t) => t.kind === kind)?.hint}</span>
           <span>enter to save · esc to close</span>

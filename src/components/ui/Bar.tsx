@@ -5,7 +5,7 @@ interface Props {
   height?: number
 }
 
-export function Bar({ value, color = '#CDF56A', height = 10 }: Props) {
+export function Bar({ value, color = 'rgb(var(--accent))', height = 10 }: Props) {
   const pct = Number.isFinite(value) ? Math.min(1, Math.max(0, value)) * 100 : 0
   return (
     <div className="bg-surface-2 rounded overflow-hidden" style={{ height }}>

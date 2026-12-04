@@ -3,12 +3,14 @@
 @tailwind utilities;
 
 @layer base {
+  :root { --accent: 205 245 106; }
+  .mc-still *, .mc-still *::before, .mc-still *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
   html, body { background: #0B0A0E; color-scheme: dark; }
   body { margin: 0; font-family: Inter, system-ui, sans-serif; color: #F3EFE7; }
   button { font-family: inherit; cursor: pointer; }
-  a { color: #CDF56A; }
-  a:hover { color: #E4FF9E; }
-  :focus-visible { outline: 2px solid #CDF56A; outline-offset: 2px; }
+  a { color: rgb(var(--accent)); }
+  a:hover { filter: brightness(1.15); }
+  :focus-visible { outline: 2px solid rgb(var(--accent)); outline-offset: 2px; }
 }
 
 @layer components {

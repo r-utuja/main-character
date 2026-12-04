@@ -7,7 +7,6 @@ import { PALETTE } from '../../lib/palette'
 import { toast } from '../../lib/toast'
 import type { Label, LabelKind } from '../../types'
 import { LabelChip } from '../labels/LabelChip'
-import { LabelPicker } from '../labels/LabelPicker'
 import { Button } from '../ui/Button'
 import { Segmented } from '../ui/Segmented'
 import { SortableList } from '../ui/SortableList'
@@ -25,7 +24,6 @@ export function LabelsSection() {
   const { user } = useAuth()
   const uid = user?.uid
   const [kind, setKind] = useState<LabelKind>('activity')
-  const [sample, setSample] = useState<string>()
   const { all, active, loading } = useLabels(kind)
   const archived = all.filter((l) => l.archived)
 
@@ -35,10 +33,7 @@ export function LabelsSection() {
         <Segmented
           label="Label kind"
           value={kind}
-          onChange={(k) => {
-            setKind(k)
-            setSample(undefined)
-          }}
+          onChange={setKind}
           options={[
             { value: 'activity', label: 'activity' },
             { value: 'money', label: 'money' },
@@ -100,9 +95,6 @@ export function LabelsSection() {
         }}
       </SettingCard>
 
-      <SettingCard title="try the picker" hint="this is how you'll choose a label around the app. nothing here is saved except a new label.">
-        {() => <LabelPicker key={kind} kind={kind} value={sample} onChange={setSample} />}
-      </SettingCard>
     </>
   )
 }

@@ -75,8 +75,3 @@ export function moveId(ids: string[], fromId: string, toId: string): string[] {
   return rest
 }
 
-/** v1 weekly budgets by category, now read from activity label targets. */
-export function weeklyTargets(labels: Label[]): Record<'college' | 'placement' | 'exploration' | 'startup', number> {
-  const of = (id: string) => labels.find((l) => l.id === id && !l.archived)?.weeklyTargetHours ?? 0
-  return { college: of('college'), placement: of('placement'), exploration: of('exploration'), startup: of('startup') }
-}

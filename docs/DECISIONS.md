@@ -100,3 +100,12 @@ Where the spec was ambiguous, the simplest option matching the mockups was chose
 - A week's wrapped opens on its last day; earlier weeks are always open.
 - Most productive day = non-leak tracked hours plus to-dos finished.
 - Parked thoughts stay on the today tab. Old journal lines show in the month view's day reader.
+
+## v2, phase H: settings, quick capture, cleanup
+
+- The accent is a CSS variable behind the `lime` colour; label and sticker colours don't follow it.
+- Compact density zooms the main area to 90%.
+- Import replaces documents with the same id and removes nothing. A v1 backup runs through the migration again.
+- Delete all removes every document (read from the server, so it needs a connection), then signs out.
+- Captured expenses go to the "other" money label. A captured plan defaults to the end of its period.
+- v1 fields and collections stay in the database; only code that reads them for migration or export remains.

@@ -1,4 +1,4 @@
-import { addDays, format, getDay, getISODay, parseISO, subHours } from 'date-fns'
+import { addDays, format, getDay, parseISO, subHours } from 'date-fns'
 
 /** Local YYYY-MM-DD for the "day" a moment belongs to, given the day-start hour. */
 export function dayKey(date: Date = new Date(), dayStartHour = 0): string {
@@ -23,11 +23,6 @@ export function formatDuration(ms: number): string {
   return `${h}h ${String(m).padStart(2, '0')}m`
 }
 
-/** Midnight (local) of a YYYY-MM-DD key. */
-export function keyToDate(key: string): Date {
-  return parseISO(key)
-}
-
 /** Move a YYYY-MM-DD key by n days. */
 export function shiftKey(key: string, n: number): string {
   return format(addDays(parseISO(key), n), 'yyyy-MM-dd')
@@ -36,13 +31,6 @@ export function shiftKey(key: string, n: number): string {
 /** n keys ending at endKey (oldest first). */
 export function lastKeys(endKey: string, n: number): string[] {
   return Array.from({ length: n }, (_, i) => shiftKey(endKey, i - (n - 1)))
-}
-
-/** Monday and Sunday keys of the ISO week containing key. */
-export function isoWeekRange(key: string): { start: string; end: string } {
-  const offset = getISODay(parseISO(key)) - 1
-  const start = shiftKey(key, -offset)
-  return { start, end: shiftKey(start, 6) }
 }
 
 /** First and last key of the week containing key. weekStartsOn: 0 = Sunday, 1 = Monday. */

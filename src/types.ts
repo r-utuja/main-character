@@ -67,13 +67,10 @@ export interface UserDoc {
   createdAt: number
   dayStartHour: number
   pomodoro: PomodoroSettings
-  weeklyBudgetHours: Record<'college' | 'placement' | 'exploration' | 'startup', number>
   monthlyBudget: number
-  mvdTasks: [string, string, string]
-  realityFactor: number
-  sprintLengthDays: number
-  wipLimit: number
-  ticketCounters: Record<'COL' | 'PLC' | 'EXP' | 'STR' | 'OTH', number>
+  /** v1, read by the migration */
+  weeklyBudgetHours?: Record<'college' | 'placement' | 'exploration' | 'startup', number>
+  mvdTasks?: string[]
   activeTimer?: ActiveTimer | null
   /** 0 = Sunday, 1 = Monday */
   weekStartsOn: 0 | 1
@@ -100,7 +97,6 @@ export interface Slot {
   /** free-text note */
   label?: string
   cat?: SlotCat
-  ifThen?: string
 }
 
 export interface TinyTodo {
@@ -208,23 +204,6 @@ export interface Ticket {
   subtasks: Subtask[]
   createdAt: number
   doneAt?: number
-}
-
-export interface Sprint {
-  id: string
-  number: number
-  start: string
-  end: string
-  goal: string
-  status: 'active' | 'closed'
-  completedPoints?: number
-}
-
-export interface Epic {
-  id: string
-  name: string
-  cat: WorkCat
-  due: string
 }
 
 export interface Session {

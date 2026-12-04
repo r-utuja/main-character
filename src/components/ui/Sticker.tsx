@@ -10,7 +10,7 @@ interface Props {
   overlap?: boolean
 }
 
-export function Sticker({ children, bg = '#121016', fg = '#CDF56A', rotate = -4, overlap = false }: Props) {
+export function Sticker({ children, bg = '#121016', fg = 'rgb(var(--accent))', rotate = -4, overlap = false }: Props) {
   const pos = overlap ? 'absolute -top-[13px] left-[18px]' : 'inline-block'
   return (
     <span

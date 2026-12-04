@@ -9,7 +9,7 @@ import { useNow } from '../hooks/useNow'
 import { useUserDoc } from '../hooks/useUserDoc'
 import { LabelPicker } from '../components/labels/LabelPicker'
 import { useLabels } from '../hooks/useLabels'
-import { dayKey, formatTime, isoWeekRange, shiftKey } from '../lib/dates'
+import { dayKey, formatTime, shiftKey, weekRange } from '../lib/dates'
 import { db } from '../lib/firebase'
 import { budgetVerdict, daysLeftInMonth, expenseLabelId, formatINR, labelTotals, monthGone, safeToSpend, spendNudge, sumAmounts } from '../lib/metrics'
 import { safeWrite } from '../lib/write'
@@ -32,7 +32,7 @@ export default function Money() {
   const today = dayKey(now, settings.dayStartHour)
   const yesterday = shiftKey(today, -1)
   const monthStart = `${today.slice(0, 8)}01`
-  const week = isoWeekRange(today)
+  const week = weekRange(today, settings.weekStartsOn)
   const from = [monthStart, week.start, yesterday].sort()[0]
 
   const { items: expenses, loading } = useCollection<Omit<Expense, 'id'>>('expenses', [where('date', '>=', from)], from)

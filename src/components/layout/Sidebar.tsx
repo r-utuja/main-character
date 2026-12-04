@@ -95,7 +95,7 @@ export function Sidebar() {
   const { user } = useAuth()
   const { settings } = useUserDoc()
   const first = settings.name || user?.displayName?.split(' ')[0]?.toLowerCase() || 'friend'
-  const initials = (user?.displayName ?? first)
+  const initials = first
     .split(' ')
     .map((p) => p[0])
     .slice(0, 2)
@@ -140,7 +140,7 @@ export function Sidebar() {
           </NavLink>
         </div>
         <div className="flex items-center gap-2.5 px-1">
-          <span className="w-9 h-9 rounded-[11px] bg-startup text-ink flex items-center justify-center font-display font-extrabold text-sm -rotate-[5deg]">
+          <span className="w-9 h-9 rounded-[11px] text-ink flex items-center justify-center font-display font-extrabold text-sm -rotate-[5deg]" style={{ background: settings.avatarColor }}>
             {initials || 'MC'}
           </span>
           <span className="text-sm font-semibold">{first}</span>

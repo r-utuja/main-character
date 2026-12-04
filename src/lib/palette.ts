@@ -41,3 +41,9 @@ export function textOn(fill: string): string {
   if (!isHex(fill)) return INK
   return contrast(fill, INK) >= contrast(fill, PAPER) ? INK : PAPER
 }
+
+/** "#CDF56A" -> "205 245 106", for CSS variables. Falls back to the default accent. */
+export function rgbChannels(hex: string): string {
+  const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex)
+  return m ? m.slice(1).map((x) => parseInt(x, 16)).join(' ') : '205 245 106'
+}

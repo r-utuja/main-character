@@ -138,7 +138,7 @@ export default function Focus() {
       </div>
 
       <div className="flex flex-wrap gap-6 items-start">
-        <section className="relative flex-[3_1_520px] min-w-0 bg-surface border-2 border-lime rounded-[28px] px-8 pt-[34px] pb-[30px] mt-2.5 shadow-[8px_8px_0_#CDF56A] flex flex-col gap-[22px]">
+        <section className="relative flex-[3_1_520px] min-w-0 bg-surface border-2 border-lime rounded-[28px] px-8 pt-[34px] pb-[30px] mt-2.5 shadow-[8px_8px_0_rgb(var(--accent))] flex flex-col gap-[22px]">
           <span
             className={`absolute -top-3.5 left-6 font-mono text-xs font-semibold tracking-[0.1em] px-3 py-[7px] rounded-lg -rotate-3 ${
               running ? 'bg-lime text-ink' : 'bg-ink text-lime border-[1.5px] border-lime'
@@ -180,7 +180,7 @@ export default function Focus() {
 
           <div className="flex flex-col gap-2">
             <div className="h-3.5 rounded-[7px] bg-surface-2 overflow-hidden">
-              <div className="h-full rounded-[7px]" style={{ width: `${pct}%`, background: timer.mode === 'focus' ? '#CDF56A' : '#86CBFF' }} />
+              <div className="h-full rounded-[7px]" style={{ width: `${pct}%`, background: timer.mode === 'focus' ? 'rgb(var(--accent))' : '#86CBFF' }} />
             </div>
             <span className="text-sm text-text-soft">{status}</span>
           </div>
@@ -261,7 +261,7 @@ export default function Focus() {
             </div>
             <div className="flex gap-[5px]" role="img" aria-label={`${doneCount} of ${goal} pomodoros done today`}>
               {Array.from({ length: goal }, (_, i) => (
-                <span key={i} className="flex-1 h-3 rounded-[3px]" style={{ background: i < doneCount ? '#CDF56A' : '#2A2631' }} />
+                <span key={i} className="flex-1 h-3 rounded-[3px]" style={{ background: i < doneCount ? 'rgb(var(--accent))' : '#2A2631' }} />
               ))}
             </div>
             <div className="flex justify-between items-center gap-3">

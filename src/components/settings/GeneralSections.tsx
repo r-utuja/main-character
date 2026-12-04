@@ -1,50 +1,39 @@
-import { doc, updateDoc } from 'firebase/firestore'
-import { useAuth } from '../../hooks/useAuth'
-import { useUserDoc } from '../../hooks/useUserDoc'
-import { db } from '../../lib/firebase'
-import { safeWrite } from '../../lib/write'
+import { useLabels } from '../../hooks/useLabels'
+import { updateItem } from '../../lib/labels'
+import { ColorPicker } from '../labels/ColorPicker'
+import { NumberSetting, ToggleSetting } from './controls'
 import { NumberField, SettingCard, TextField } from './fields'
 import { inputCls } from './inputCls'
+import { useSettings } from './useSettings'
 
-/** Settings that live on the user document. */
-function useSettings() {
-  const { user } = useAuth()
-  const { settings } = useUserDoc()
-  const save = (data: Record<string, unknown>) => {
-    if (user) void safeWrite(() => updateDoc(doc(db, 'users', user.uid), data))
-  }
-  return { settings, save }
-}
-
-interface NumberSettingProps {
-  title: string
-  hint?: string
-  field: string
-  value: number
-  min: number
-  max: number
-  step?: number
-}
-
-function NumberSetting({ title, hint, field, value, min, max, step }: NumberSettingProps) {
-  const { save } = useSettings()
+export function ProfileSection() {
+  const { settings, save } = useSettings()
   return (
-    <SettingCard title={title} hint={hint}>
-      {(saved) => (
-        <NumberField
-          label={title}
-          value={value}
-          min={min}
-          max={max}
-          step={step}
-          width="w-40"
-          onCommit={(n) => {
-            save({ [field]: n })
-            saved()
-          }}
-        />
-      )}
-    </SettingCard>
+    <>
+      <SettingCard title="name" hint="what the dashboard calls you.">
+        {(saved) => (
+          <TextField
+            label="name"
+            value={settings.name}
+            onCommit={(name) => {
+              save({ name })
+              saved()
+            }}
+          />
+        )}
+      </SettingCard>
+      <SettingCard title="avatar colour">
+        {(saved) => (
+          <ColorPicker
+            value={settings.avatarColor}
+            onChange={(avatarColor) => {
+              save({ avatarColor })
+              saved()
+            }}
+          />
+        )}
+      </SettingCard>
+    </>
   )
 }
 
@@ -71,7 +60,22 @@ export function DaySection() {
           </select>
         )}
       </SettingCard>
-      <NumberSetting title="reality factor" hint="how much longer things take than you think. 1.4 is typical." field="realityFactor" value={settings.realityFactor} min={1} max={3} step={0.1} />
+      <SettingCard title="week starts on">
+        {(saved) => (
+          <select
+            aria-label="week starts on"
+            value={settings.weekStartsOn}
+            onChange={(e) => {
+              save({ weekStartsOn: Number(e.target.value) })
+              saved()
+            }}
+            className={`${inputCls} w-40`}
+          >
+            <option value={1}>monday</option>
+            <option value={0}>sunday</option>
+          </select>
+        )}
+      </SettingCard>
     </>
   )
 }
@@ -86,11 +90,16 @@ const POMODORO: { key: 'focus' | 'short' | 'long' | 'longEvery' | 'dailyGoal'; t
 
 export function PomodoroSection() {
   const { settings } = useSettings()
+  const pomo = settings.pomodoro
   return (
     <>
       {POMODORO.map((p) => (
-        <NumberSetting key={p.key} title={p.title} field={`pomodoro.${p.key}`} value={settings.pomodoro[p.key]} min={p.min} max={p.max} />
+        <NumberSetting key={p.key} title={p.title} field={`pomodoro.${p.key}`} value={pomo[p.key]} min={p.min} max={p.max} />
       ))}
+      <ToggleSetting title="auto-start breaks" field="pomodoro.autoStartBreaks" value={pomo.autoStartBreaks} />
+      <ToggleSetting title="sound" field="pomodoro.sound" value={pomo.sound} />
+      <NumberSetting title="volume (0–100)" field="pomodoro.volume" value={pomo.volume} min={0} max={100} />
+      <ToggleSetting title="countdown in tab title" field="pomodoro.tabTitle" value={pomo.tabTitle} />
     </>
   )
 }
@@ -106,29 +115,44 @@ export function BoardSection() {
 }
 
 export function MoneySection() {
-  const { settings } = useSettings()
-  return <NumberSetting title="monthly budget (₹)" field="monthlyBudget" value={settings.monthlyBudget} min={0} max={10000000} step={100} />
-}
-
-export function MvdSection() {
-  const { settings, save } = useSettings()
+  const { settings, save, uid } = useSettings()
+  const { active } = useLabels('money')
   return (
-    <SettingCard title="tiny wins" hint="the 3 shown when you switch to a minimum viable day.">
-      {(saved) =>
-        settings.mvdTasks.map((task, i) => (
+    <>
+      <SettingCard title="currency symbol">
+        {(saved) => (
           <TextField
-            key={i}
-            label={`tiny win ${i + 1}`}
-            value={task}
-            onCommit={(text) => {
-              const next = [...settings.mvdTasks]
-              next[i] = text
-              save({ mvdTasks: next })
+            label="currency symbol"
+            value={settings.currency}
+            onCommit={(s) => {
+              save({ currency: s.slice(0, 4) })
               saved()
             }}
           />
-        ))
-      }
-    </SettingCard>
+        )}
+      </SettingCard>
+      <NumberSetting title="monthly budget" field="monthlyBudget" value={settings.monthlyBudget} min={0} max={10000000} step={100} />
+      <SettingCard title="budget per label" hint="optional. 0 = no budget for that label.">
+        {(saved) =>
+          active.map((l) => (
+            <div key={l.id} className="flex items-center justify-between gap-3">
+              <span className="text-sm font-semibold">{l.name}</span>
+              <NumberField
+                label={`monthly budget for ${l.name}`}
+                value={l.monthlyBudget ?? 0}
+                min={0}
+                max={10000000}
+                step={100}
+                onCommit={(n) => {
+                  if (!uid) return
+                  updateItem(uid, 'labels', l.id, { monthlyBudget: n })
+                  saved()
+                }}
+              />
+            </div>
+          ))
+        }
+      </SettingCard>
+    </>
   )
 }

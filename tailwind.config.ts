@@ -14,7 +14,8 @@ export default {
         text: '#F3EFE7',
         'text-soft': '#D9D3E2',
         muted: '#ABA3B8',
-        lime: '#CDF56A',
+        // the accent; settings can change it
+        lime: 'rgb(var(--accent) / <alpha-value>)',
         ink: '#121016',
         college: '#B8A6FF',
         placement: '#86CBFF',
@@ -32,7 +33,7 @@ export default {
       borderRadius: { card: '20px', hero: '26px', btn: '14px' },
       boxShadow: {
         'hard-lilac': '4px 4px 0 #B8A6FF',
-        'hard-lime': '6px 6px 0 #CDF56A',
+        'hard-lime': '6px 6px 0 rgb(var(--accent))',
       },
     },
   },
