@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { DndContext, PointerSensor, useDraggable, useDroppable, useSensor, useSensors } from '@dnd-kit/core'
 import { useLabels } from '../../hooks/useLabels'
-import { STATUSES, byPriority } from '../../lib/tasks-core'
+import { STATUSES, sortTasks } from '../../lib/tasks-core'
 import type { Plan, Task, TaskStatus } from '../../types'
 import { LabelChip } from '../labels/LabelChip'
 import { TaskMeta } from './TaskMeta'
@@ -67,7 +67,7 @@ export function TaskBoard({ visible, plans, today, limit, onStatus, onOpen }: Pr
     >
       <div className="grid gap-4 items-start [grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr))]">
         {STATUSES.map((s) => {
-          const list = byPriority(visible.filter((t) => t.status === s.value), priorities.all)
+          const list = sortTasks(visible.filter((t) => t.status === s.value), priorities.all)
           const count = s.value === 'ongoing' && limit > 0 ? `${list.length}/${limit}` : null
           return (
             <Column key={s.value} status={s.value} name={count ? `${s.name} ${count}` : s.name} count={list.length}>

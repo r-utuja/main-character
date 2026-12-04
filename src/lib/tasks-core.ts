@@ -24,8 +24,21 @@ export function rankOf(priorities: Pick<Label, 'id'>[], id: string | undefined):
   return i < 0 ? priorities.length : i
 }
 
-export function byPriority<T extends Pick<Task, 'priorityId' | 'order'>>(tasks: T[], priorities: Pick<Label, 'id'>[]): T[] {
-  return [...tasks].sort((a, b) => rankOf(priorities, a.priorityId) - rankOf(priorities, b.priorityId) || a.order - b.order)
+type Sortable = Pick<Task, 'priorityId' | 'deadline' | 'createdAt'>
+
+/** Priority rank (none last), then deadline soonest first (none last), then oldest first. */
+export function sortTasks<T extends Sortable>(tasks: T[], priorities: Pick<Label, 'id'>[]): T[] {
+  return [...tasks].sort(
+    (a, b) =>
+      rankOf(priorities, a.priorityId) - rankOf(priorities, b.priorityId) ||
+      (a.deadline || '9999').localeCompare(b.deadline || '9999') ||
+      a.createdAt - b.createdAt,
+  )
+}
+
+/** The first `n` to-dos still to be done (to do or ongoing). */
+export function topTasks<T extends Sortable & Pick<Task, 'status' | 'archived'>>(tasks: T[], priorities: Pick<Label, 'id'>[], n: number): T[] {
+  return sortTasks(tasks.filter((t) => !t.archived && (t.status === 'todo' || t.status === 'ongoing')), priorities).slice(0, n)
 }
 
 export interface Group<T> {
@@ -34,8 +47,8 @@ export interface Group<T> {
 }
 
 /** Non-empty priority groups in rank order, tasks without a known priority last. */
-export function groupByPriority<T extends Pick<Task, 'priorityId' | 'order'>>(tasks: T[], priorities: Label[]): Group<T>[] {
-  const sorted = byPriority(tasks, priorities)
+export function groupByPriority<T extends Sortable>(tasks: T[], priorities: Label[]): Group<T>[] {
+  const sorted = sortTasks(tasks, priorities)
   const groups: Group<T>[] = priorities.map((p) => ({ priority: p, tasks: sorted.filter((t) => t.priorityId === p.id) }))
   groups.push({ priority: undefined, tasks: sorted.filter((t) => !priorities.some((p) => p.id === t.priorityId)) })
   return groups.filter((g) => g.tasks.length > 0)
@@ -44,13 +57,6 @@ export function groupByPriority<T extends Pick<Task, 'priorityId' | 'order'>>(ta
 /** "medium" if it still exists, otherwise the middle of the user's own list. */
 export function defaultPriorityId(active: Pick<Label, 'id'>[]): string | undefined {
   return (active.find((p) => p.id === 'priority-medium') ?? active[Math.floor(active.length / 2)])?.id
-}
-
-/** New order values after dragging inside one group. */
-export function reorderWithin(group: Pick<Task, 'id' | 'order'>[], ids: string[]): { id: string; order: number }[] {
-  const first = group.reduce((min, t) => Math.min(min, t.order), Number.POSITIVE_INFINITY)
-  const base = Number.isFinite(first) ? first : 0
-  return ids.map((id, i) => ({ id, order: base + i }))
 }
 
 /** Would moving one more task to ongoing pass the limit? 0 means no limit. */

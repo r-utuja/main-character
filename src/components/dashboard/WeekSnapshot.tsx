@@ -9,7 +9,7 @@ import { cardTitleCls } from '../ui/formClasses'
 export function WeekSnapshot({ days }: { days: Partial<DayDoc>[] }) {
   const { all } = useLabels('activity')
   const spent = hoursByLabel(days)
-  const rows = all.filter((l) => (spent[l.id] ?? 0) > 0 || (!l.archived && (l.weeklyTargetHours ?? 0) > 0))
+  const rows = all.filter((l) => (spent[l.id] ?? 0) > 0 || (l.weeklyTargetHours ?? 0) > 0)
   const max = Math.max(1, ...rows.map((l) => spent[l.id] ?? 0))
 
   return (

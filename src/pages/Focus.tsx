@@ -6,7 +6,7 @@ import { useAuth } from '../hooks/useAuth'
 import { useCollection } from '../hooks/useCollection'
 import { useLabels } from '../hooks/useLabels'
 import { useTasks } from '../hooks/useTasks'
-import { byPriority } from '../lib/tasks-core'
+import { sortTasks } from '../lib/tasks-core'
 import { useNow } from '../hooks/useNow'
 import { useTimer } from '../hooks/useTimer'
 import { useUserDoc } from '../hooks/useUserDoc'
@@ -39,7 +39,7 @@ export default function Focus() {
   const { tasks } = useTasks()
   const priorities = useLabels('priority')
   const open = tasks.filter((t) => !t.archived && (t.status === 'ongoing' || t.status === 'todo'))
-  const pickable = [...byPriority(open.filter((t) => t.status === 'ongoing'), priorities.all), ...byPriority(open.filter((t) => t.status === 'todo'), priorities.all)]
+  const pickable = [...sortTasks(open.filter((t) => t.status === 'ongoing'), priorities.all), ...sortTasks(open.filter((t) => t.status === 'todo'), priorities.all)]
   const { items: sessions } = useCollection<Session>('sessions', [where('date', '==', today)], today)
   const { items: parked } = useCollection<Parked>('parked')
   const [params] = useSearchParams()

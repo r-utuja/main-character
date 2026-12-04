@@ -7,7 +7,45 @@ export type TicketStatus = 'todo' | 'progress' | 'review' | 'done'
 export type TimerMode = 'focus' | 'short' | 'long'
 export type LabelKind = 'activity' | 'money' | 'priority'
 export type TaskStatus = 'todo' | 'ongoing' | 'review' | 'done'
-export type MigrationStep = 'base' | 'tasks' | 'time' | 'money'
+export type MigrationStep = 'base' | 'tasks' | 'time' | 'money' | 'unarchive' | 'mvd' | 'entries' | 'goals'
+
+export interface Entry {
+  id: string
+  /** the day the block belongs to */
+  date: string
+  /** "HH:MM" */
+  start: string
+  end: string
+  labelId: string | null
+  note?: string
+  source: 'manual' | 'pomodoro'
+  sessionId?: string
+}
+
+export interface Goal {
+  id: string
+  title: string
+  /** "YYYY-MM" */
+  month: string
+  deadline: string
+  labelId?: string
+  note?: string
+  done: boolean
+  doneAt?: number
+  createdAt: number
+}
+
+export interface Milestone {
+  id: string
+  goalId: string
+  title: string
+  /** ISO week, "2026-W50" */
+  week: string
+  deadline: string
+  done: boolean
+  doneAt?: number
+  createdAt: number
+}
 
 export interface PomodoroSettings {
   focus: number
@@ -80,7 +118,8 @@ export interface UserDoc {
   /** 0 = no limit */
   ongoingLimit: number
   currency: string
-  mvdTodos: string[]
+  /** v2 default list, read by the migration */
+  mvdTodos?: string[]
   /** null = every ritual shows on a minimum viable day */
   mvdRitualIds: string[] | null
   promptDeck: string[] | null
@@ -111,6 +150,12 @@ export interface Vibe {
   word?: string
 }
 
+export interface DayReview {
+  win?: string
+  learned?: string
+  next?: string
+}
+
 export interface Big3Task {
   id: string
   title: string
@@ -125,11 +170,14 @@ export interface DayDoc {
   mvd: boolean
   /** ritual id -> how it was done */
   habits: Record<string, 'full' | 'tiny'>
-  /** minimum viable day list; missing = prefilled from settings */
+  /** minimum viable day list */
   mvdTodos?: TinyTodo[]
   vibe?: Vibe
   prompts?: { q: string; a: string }[]
   wins?: string[]
+  /** 1 to 10 */
+  satisfaction?: number
+  review?: DayReview
   // v1 fields, kept in the database and no longer shown
   plan?: Record<string, Slot>
   big3?: Big3Task[]
@@ -143,7 +191,6 @@ export interface Label {
   name: string
   color: string
   order: number
-  archived: boolean
   /** activity labels only */
   isLeak?: boolean
   /** activity labels only, hours per week */
@@ -175,7 +222,12 @@ export interface Task {
   status: TaskStatus
   order: number
   deadline?: string
+  /** v2 plans, read by the migration */
   planId?: string
+  goalId?: string
+  milestoneId?: string
+  /** "YYYY-MM-DD" it is meant for */
+  day?: string
   note?: string
   createdAt: number
   startedAt?: number

@@ -50,14 +50,6 @@ export function deleteTask(uid: string, id: string) {
   void safeWrite(() => deleteDoc(taskRef(uid, id)))
 }
 
-export function saveTaskOrders(uid: string, orders: { id: string; order: number }[]) {
-  void safeWrite(async () => {
-    const batch = writeBatch(db)
-    for (const { id, order } of orders) batch.update(taskRef(uid, id), { order })
-    await batch.commit()
-  })
-}
-
 export function archiveTasks(uid: string, ids: string[]) {
   void safeWrite(async () => {
     const batch = writeBatch(db)

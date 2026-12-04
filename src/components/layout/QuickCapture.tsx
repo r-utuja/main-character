@@ -70,7 +70,7 @@ export function QuickCapture() {
 
     if (kind === 'todo') {
       // a timestamp as order puts new captures at the end of their group
-      const ok = await addTask(uid, { title: value, order: Date.now(), priorityId: defaultPriorityId(priorities.active) })
+      const ok = await addTask(uid, { title: value, order: Date.now(), priorityId: defaultPriorityId(priorities.all) })
       if (!ok) return
       toast('added to your list.')
     } else if (kind === 'plan') {
@@ -84,7 +84,7 @@ export function QuickCapture() {
         return
       }
       const amount = parseInt(m[1].replace(/,/g, ''), 10)
-      const labelId = money.active.find((l) => l.id === 'money-other')?.id ?? money.active[0]?.id ?? 'money-other'
+      const labelId = money.all.find((l) => l.id === 'money-other')?.id ?? money.all[0]?.id ?? 'money-other'
       const ok = await safeWrite(() => addDoc(collection(db, 'users', uid, 'expenses'), { date: today, ts: new Date().getTime(), amount, labelId, note: m[2].trim() }))
       if (!ok) return
       toast('expense logged.')

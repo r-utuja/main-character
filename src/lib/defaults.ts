@@ -13,7 +13,6 @@ export function defaultUserDoc(name: string, email: string): UserDoc {
     ongoingLimit: 0,
     currency: '₹',
     monthlyBudget: 10000,
-    mvdTodos: ['10 min of piano', 'drink water + eat properly', 'one tiny task'],
     mvdRitualIds: null,
     promptDeck: null,
     dayWrapped: true,

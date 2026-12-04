@@ -2,7 +2,7 @@
 import { collection, doc, getDoc, getDocs, getDocsFromServer, writeBatch } from 'firebase/firestore'
 import { COLLECTIONS, type Backup } from './data-core'
 import { db } from './firebase'
-import { runMigration } from './migrate'
+import { ALL_STEPS, SCHEMA, runMigration } from './migrate'
 
 export async function exportJson(uid: string) {
   const out: Record<string, unknown> = {}
@@ -27,10 +27,12 @@ export async function importBackup(uid: string, backup: Backup) {
     await batch.commit()
   }
   if (!backup.user) return
-  // a v1 backup has to go through the migration again
-  const old = !(Number(backup.user.schemaVersion) >= 2)
+  // an older backup has to go through the missing migration steps again
+  const version = Number(backup.user.schemaVersion) || 1
+  const old = version < SCHEMA
+  const redo = Object.fromEntries(ALL_STEPS.slice(version >= 2 ? 4 : 0).map((s) => [s, false]))
   const batch = writeBatch(db)
-  batch.set(doc(db, 'users', uid), { ...backup.user, ...(old ? { schemaVersion: 1, migrated: { base: false, tasks: false, time: false, money: false } } : {}) }, { merge: true })
+  batch.set(doc(db, 'users', uid), { ...backup.user, ...(old ? { schemaVersion: version, migrated: redo } : {}) }, { merge: true })
   await batch.commit()
   if (old) await runMigration(uid)
 }

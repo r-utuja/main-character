@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { behindTarget, focusedHours, hoursByLabel, hoursOf, peakWindowStart, repeatedLeak, tinyTodosFor, totalHours } from './metrics'
+import { behindTarget, focusedHours, hoursByLabel, hoursOf, peakWindowStart, repeatedLeak, totalHours } from './metrics'
 import { weekRange } from './dates'
 
 const slot = (labelId: string) => ({ labelId })
@@ -42,10 +42,6 @@ describe('tracked hours', () => {
 })
 
 describe('minimum viable day', () => {
-  it('prefills from settings until the day has its own list', () => {
-    expect(tinyTodosFor(undefined, ['water'])).toEqual([{ id: 'default-0', text: 'water', done: false }])
-    expect(tinyTodosFor([], ['water'])).toEqual([])
-  })
   it('one tiny to-do protects streaks', () => {
     const done = { habits: { h: 'full' as const } }
     const mvd = { mvd: true, mvdTodos: [{ done: true }] }
@@ -121,7 +117,7 @@ describe('money', () => {
     expect(budgetVerdict(100, 0, 0.5)).toBe('on track')
   })
   it('nudges when one category passes 30% of the month', () => {
-    const totals = labelTotals([{ cat: 'food & cafés', amount: 2310 }, { labelId: 'money-shopping', amount: 1450 }, { labelId: 'money-transport', amount: 3690 }])
+    const totals = labelTotals([{ labelId: 'money-food', amount: 2310 }, { labelId: 'money-shopping', amount: 1450 }, { labelId: 'money-transport', amount: 3690 }])
     expect(totals['money-food']).toBe(2310)
     expect(spendNudge(totals)?.labelId).toBe('money-transport')
     expect(spendNudge({ a: 30, b: 30, c: 40 })?.labelId).toBe('c')

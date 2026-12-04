@@ -60,3 +60,15 @@ export function dayEndsAt(key: string, dayStartHour = 0): Date {
 export function shortDayLabel(key: string): string {
   return format(parseISO(key), 'EEE d').toUpperCase()
 }
+
+/** Minutes between the day start and an "HH:MM" clock time (0 to 1439). */
+export function minutesSinceDayStart(time: string, dayStartHour = 0): number {
+  const [h, m] = time.split(':').map(Number)
+  return (h * 60 + m - dayStartHour * 60 + 1440) % 1440
+}
+
+/** The "HH:MM" clock time that many minutes after the day start. */
+export function timeFromMinutes(minutes: number, dayStartHour = 0): string {
+  const total = (((Math.round(minutes) + dayStartHour * 60) % 1440) + 1440) % 1440
+  return `${hourLabel(Math.floor(total / 60))}:${hourLabel(total % 60)}`
+}

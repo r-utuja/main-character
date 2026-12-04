@@ -116,7 +116,7 @@ export function BoardSection() {
 
 export function MoneySection() {
   const { settings, save, uid } = useSettings()
-  const { active } = useLabels('money')
+  const { all } = useLabels('money')
   return (
     <>
       <SettingCard title="currency symbol">
@@ -134,7 +134,7 @@ export function MoneySection() {
       <NumberSetting title="monthly budget" field="monthlyBudget" value={settings.monthlyBudget} min={0} max={10000000} step={100} />
       <SettingCard title="budget per label" hint="optional. 0 = no budget for that label.">
         {(saved) =>
-          active.map((l) => (
+          all.map((l) => (
             <div key={l.id} className="flex items-center justify-between gap-3">
               <span className="text-sm font-semibold">{l.name}</span>
               <NumberField

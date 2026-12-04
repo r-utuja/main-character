@@ -1,7 +1,6 @@
 // Pure functions for every derived metric. Nothing here touches Firebase or the clock.
-import type { Session, Slot, TinyTodo } from '../types'
+import type { Session, Slot } from '../types'
 import { slotLabelId } from './slots'
-import { moneyLabelId } from './labels-core'
 
 interface PlanActual {
   plan?: Record<string, Slot>
@@ -94,11 +93,6 @@ export function behindTarget(spent: Record<string, number>, targets: { labelId: 
 }
 
 // ---- rituals ----
-
-/** The minimum viable day list: what was saved for that day, else the defaults from settings. */
-export function tinyTodosFor(saved: TinyTodo[] | undefined, defaults: string[]): TinyTodo[] {
-  return saved ?? defaults.map((text, i) => ({ id: `default-${i}`, text, done: false }))
-}
 
 export interface HabitDay {
   habits?: Record<string, 'full' | 'tiny'>
@@ -198,12 +192,12 @@ export function budgetVerdict(spent: number, monthlyBudget: number, gone: number
   return spent / monthlyBudget <= gone ? 'on track' : 'running hot'
 }
 
-/** The label an expense belongs to; v1 expenses only have a category name. */
-export function expenseLabelId(e: { labelId?: string; cat?: string }): string {
-  return e.labelId ?? moneyLabelId(e.cat ?? 'other')
+/** The label an expense belongs to; '' = no label. */
+export function expenseLabelId(e: { labelId?: string }): string {
+  return e.labelId ?? ''
 }
 
-export function labelTotals(list: { labelId?: string; cat?: string; amount: number }[]): Record<string, number> {
+export function labelTotals(list: { labelId?: string; amount: number }[]): Record<string, number> {
   const out: Record<string, number> = {}
   for (const e of list) out[expenseLabelId(e)] = (out[expenseLabelId(e)] ?? 0) + e.amount
   return out

@@ -19,7 +19,7 @@ export function Rituals({ mvd, rituals, onToggle }: Props) {
     <section className="bg-surface border-[1.5px] border-line rounded-card px-4 pt-[18px] pb-4 flex flex-col gap-3.5">
       <div className="flex justify-between items-baseline px-1">
         <h2 className="m-0 font-display text-[22px] font-extrabold tracking-[-0.02em]">rituals</h2>
-        <span className="font-mono text-[11px] text-muted">{mvd ? 'tiny versions count' : 'never miss twice'}</span>
+        <span className="font-mono text-[11px] text-muted">{mvd ? 'anything counts' : 'never miss twice'}</span>
       </div>
       {rituals.length === 0 ? (
         <p className="m-0 px-1 text-sm text-muted">nothing on for today. rituals live in settings.</p>

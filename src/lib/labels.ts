@@ -1,9 +1,8 @@
 // Firestore writes for labels and rituals.
-import { collection, deleteDoc, doc, getDocsFromServer, setDoc, updateDoc, writeBatch } from 'firebase/firestore'
+import { collection, deleteDoc, deleteField, doc, getDocFromServer, getDocsFromServer, query, setDoc, updateDoc, where, writeBatch, type DocumentReference } from 'firebase/firestore'
 import { db } from './firebase'
-import { ritualIsUsed, usedLabelIds, type UsageData } from './usage'
 import { safeWrite } from './write'
-import type { DayDoc, Label, Ritual } from '../types'
+import type { Label, LabelKind, Ritual, UserDoc } from '../types'
 
 type Editable = 'labels' | 'rituals'
 
@@ -30,34 +29,46 @@ export function saveOrder(uid: string, name: Editable, ids: string[]) {
   })
 }
 
-async function readAll<T>(uid: string, name: string): Promise<T[]> {
-  return (await getDocsFromServer(collection(db, 'users', uid, name))).docs.map((d) => d.data() as T)
+export function deleteRitual(uid: string, id: string) {
+  void safeWrite(() => deleteDoc(doc(db, 'users', uid, 'rituals', id)))
 }
 
-async function labelInUse(uid: string, id: string): Promise<boolean> {
-  const names = ['days', 'tasks', 'plans', 'sessions', 'expenses', 'tickets'] as const
-  const lists = await Promise.all(names.map((n) => readAll(uid, n)))
-  const data = Object.fromEntries(names.map((n, i) => [n, lists[i]])) as UsageData
-  return usedLabelIds(data).has(id)
+/** Where each kind of label is referenced. */
+const USES: Record<LabelKind, { name: string; field: string }[]> = {
+  activity: ['tasks', 'goals', 'entries', 'sessions'].map((name) => ({ name, field: 'labelId' })),
+  money: [{ name: 'expenses', field: 'labelId' }],
+  priority: [{ name: 'tasks', field: 'priorityId' }],
 }
 
-/** Delete if nothing refers to it, otherwise archive. If we can't check (offline), archive: that loses nothing. */
-async function remove(uid: string, name: Editable, id: string, inUse: () => Promise<boolean>): Promise<'deleted' | 'archived'> {
-  let used = true
-  try {
-    used = await inUse()
-  } catch (err) {
-    console.error(err)
-  }
-  const ref = doc(db, 'users', uid, name, id)
-  void safeWrite(() => (used ? updateDoc(ref, { archived: true }) : deleteDoc(ref)))
-  return used ? 'archived' : 'deleted'
+export interface LabelRef {
+  ref: DocumentReference
+  field: string
 }
 
-export function removeLabel(uid: string, id: string) {
-  return remove(uid, 'labels', id, () => labelInUse(uid, id))
+/** Every item carrying this label. Reads from the server, so it needs a connection. */
+export async function findLabelUses(uid: string, label: Pick<Label, 'id' | 'kind'>): Promise<LabelRef[]> {
+  const found = await Promise.all(
+    USES[label.kind].map(async ({ name, field }) => {
+      const snap = await getDocsFromServer(query(collection(db, 'users', uid, name), where(field, '==', label.id)))
+      return snap.docs.map((d) => ({ ref: d.ref, field }))
+    }),
+  )
+  return found.flat()
 }
 
-export function removeRitual(uid: string, id: string) {
-  return remove(uid, 'rituals', id, async () => ritualIsUsed(id, await readAll<DayDoc>(uid, 'days')))
+/** Move every item to `moveTo` (or leave it unlabelled), then delete the label for good. */
+export function deleteLabel(uid: string, label: Pick<Label, 'id' | 'kind'>, uses: LabelRef[], moveTo: string) {
+  return safeWrite(async () => {
+    for (let i = 0; i < uses.length; i += 400) {
+      const batch = writeBatch(db)
+      for (const { ref, field } of uses.slice(i, i + 400)) batch.update(ref, { [field]: moveTo || (ref.path.includes('/entries/') ? null : deleteField()) })
+      await batch.commit()
+    }
+    if (label.kind === 'activity') {
+      const userRef = doc(db, 'users', uid)
+      const timer = ((await getDocFromServer(userRef)).data() as Partial<UserDoc> | undefined)?.activeTimer
+      if (timer?.labelId === label.id) await updateDoc(userRef, { 'activeTimer.labelId': moveTo || deleteField() })
+    }
+    await deleteDoc(doc(db, 'users', uid, 'labels', label.id))
+  })
 }

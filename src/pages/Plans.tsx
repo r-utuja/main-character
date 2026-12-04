@@ -62,7 +62,7 @@ export default function Plans() {
             tasks={tasks}
             today={today}
             label={p.labelId ? activity.byId.get(p.labelId) : undefined}
-            priorityId={defaultPriorityId(priorities.active)}
+            priorityId={defaultPriorityId(priorities.all)}
             onTaskStatus={move}
             onOpenTask={(t) => setTaskId(t.id)}
             onOpen={() => setPlanId(p.id)}

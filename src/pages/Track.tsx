@@ -54,7 +54,7 @@ export default function Track() {
   const week = weekRange(today, settings.weekStartsOn)
   const weekSpent = hoursByLabel(lastKeys(today, 7).filter((k) => k >= week.start).map(dayOf))
   const daysLeft = differenceInCalendarDays(parseISO(week.end), parseISO(today))
-  const targets = all.filter((l) => !l.archived && !l.isLeak).map((l) => ({ labelId: l.id, hours: l.weeklyTargetHours ?? 0 }))
+  const targets = all.filter((l) => !l.isLeak).map((l) => ({ labelId: l.id, hours: l.weeklyTargetHours ?? 0 }))
 
   const order = hourOrder(start)
   const step = range === 'day' ? 1 : 7

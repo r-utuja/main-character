@@ -12,7 +12,7 @@ interface Props {
 export function TinyTodos({ todos, onChange }: Props) {
   return (
     <section className="bg-surface border-[1.5px] border-line rounded-card px-5 py-[18px] flex flex-col gap-2">
-      <h2 className={cardTitleCls}>tiny to-dos</h2>
+      <h2 className={cardTitleCls}>to do</h2>
       {todos.map((t) => (
         <div key={t.id} className="flex items-center gap-1.5">
           <Checkbox checked={t.done} label={`done: ${t.text}`} onChange={(done) => onChange(todos.map((x) => (x.id === t.id ? { ...x, done } : x)))} />
@@ -22,8 +22,8 @@ export function TinyTodos({ todos, onChange }: Props) {
           </button>
         </div>
       ))}
-      {todos.length === 0 && <p className="m-0 text-sm text-muted">nothing here. add something very small, or nothing at all.</p>}
-      <QuickAdd placeholder="one tiny thing" onAdd={(text) => onChange([...todos, { id: crypto.randomUUID(), text, done: false }])} />
+      {todos.length === 0 && <p className="m-0 text-sm text-muted">nothing here. add something, or nothing at all.</p>}
+      <QuickAdd placeholder="add one" onAdd={(text) => onChange([...todos, { id: crypto.randomUUID(), text, done: false }])} />
     </section>
   )
 }

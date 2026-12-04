@@ -16,20 +16,8 @@ export function MvdSection() {
   const shown = settings.mvdRitualIds
   return (
     <>
-      <SettingCard title="tiny to-dos" hint="what a minimum viable day starts with.">
-        {(saved) => (
-          <StringList
-            items={settings.mvdTodos}
-            itemName="tiny to-do"
-            placeholder="new tiny to-do"
-            onChange={(mvdTodos) => {
-              save({ mvdTodos })
-              saved()
-            }}
-          />
-        )}
-      </SettingCard>
-      <SettingCard title="rituals on those days" hint="which ones show, in their tiny version.">
+      <p className="m-0 text-sm text-muted">your minimum viable day to-do list starts empty. you fill it on the day.</p>
+      <SettingCard title="rituals on those days" hint="which ones show.">
         {(saved) => (
           <>
             {rituals.length === 0 && <p className="m-0 text-sm text-muted">no rituals yet.</p>}

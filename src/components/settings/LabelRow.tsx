@@ -45,7 +45,7 @@ export function LabelRow({ label, onChange, onRemove }: Props) {
           </>
         )}
         <button type="button" onClick={onRemove} className="min-h-[44px] px-2 bg-transparent border-0 text-xs font-bold text-muted hover:text-text">
-          remove
+          delete
         </button>
       </div>
       {picking && <ColorPicker value={label.color} onChange={(color) => onChange({ color })} />}

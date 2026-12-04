@@ -42,12 +42,12 @@ export default function Money() {
   const labels = useLabels('money')
   const money = (n: number) => formatINR(n, settings.currency)
   const colorOf = (id: string) => labels.byId.get(id)?.color ?? '#8F87A0'
-  const nameOf = (id: string) => labels.byId.get(id)?.name ?? 'removed label'
+  const nameOf = (id: string) => labels.byId.get(id)?.name ?? 'no label'
   const [note, setNote] = useState('')
   const [editing, setEditing] = useState<Expense | null>(null)
 
   const sorted = [...expenses].sort((a, b) => b.ts - a.ts)
-  const labelId = picked ?? (sorted[0] ? expenseLabelId(sorted[0]) : (labels.active[0]?.id ?? 'money-other'))
+  const labelId = picked ?? (sorted[0] ? expenseLabelId(sorted[0]) : (labels.all[0]?.id ?? 'money-other'))
 
   const month = expenses.filter((e) => e.date >= monthStart && e.date <= today)
   const todayList = sorted.filter((e) => e.date === today)
@@ -62,7 +62,7 @@ export default function Money() {
   const totals = labelTotals(month)
   const nudge = spendNudge(totals)
   const byCat = labels.all
-    .filter((l) => (!l.archived || (totals[l.id] ?? 0) > 0))
+    
     .map((l) => ({ id: l.id, amount: totals[l.id] ?? 0, budget: l.monthlyBudget ?? 0 }))
     .sort((a, b) => b.amount - a.amount)
   const maxCat = Math.max(1, ...byCat.map((c) => c.amount))

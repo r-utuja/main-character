@@ -21,5 +21,5 @@ export function slotLook(slot: Slot | undefined, labels: Map<string, Label>): Sl
 
 export function slotName(slot: Slot | undefined, labels: Map<string, Label>): string {
   const id = slotLabelId(slot)
-  return id ? (labels.get(id)?.name ?? 'removed label') : 'empty'
+  return id ? (labels.get(id)?.name ?? 'no label') : 'empty'
 }

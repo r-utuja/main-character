@@ -73,7 +73,7 @@ export function NumberField({ value, min, max, step = 1, onCommit, label, width 
 }
 
 /** Text field that saves when you leave it. An empty value snaps back. */
-export function TextField({ value, onCommit, label, placeholder }: { value: string; onCommit: (s: string) => void; label: string; placeholder?: string }) {
+export function TextField({ value, onCommit, label, placeholder, allowEmpty = false }: { value: string; onCommit: (s: string) => void; label: string; placeholder?: string; allowEmpty?: boolean }) {
   const [text, setText] = useState(value)
   const [seen, setSeen] = useState(value)
   if (seen !== value) {
@@ -81,7 +81,7 @@ export function TextField({ value, onCommit, label, placeholder }: { value: stri
     setText(value)
   }
   const commit = () => {
-    if (!text.trim()) setText(value)
+    if (!text.trim() && !allowEmpty) setText(value)
     else if (text.trim() !== value) onCommit(text.trim())
   }
   return (

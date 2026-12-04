@@ -109,3 +109,16 @@ Where the spec was ambiguous, the simplest option matching the mockups was chose
 - Delete all removes every document (read from the server, so it needs a connection), then signs out.
 - Captured expenses go to the "other" money label. A captured plan defaults to the end of its period.
 - v1 fields and collections stay in the database; only code that reads them for migration or export remains.
+
+## v3, phase A: migration, labels, cleanup
+
+- Deleting an unused label happens at once; a used one asks where its items should go. Deleting needs a connection.
+- Deleting a ritual asks once. Rituals archived in v2 can still be restored or deleted.
+- Seeded tiny texts (including "1 minute") are cleared only when unchanged. Ticked seeded to-dos stay as history.
+- Your own default tiny to-dos are moved onto today. New accounts still get starter rituals, without tiny text.
+- Dropped plans aren't migrated. Merged hour slots join their notes with " · ".
+
+## v3, phase B: to-dos
+
+- Sort: priority rank, then deadline (none last), then oldest first. Board columns and the top 3 use the same sort.
+- The trash button shows on hover or keyboard focus and confirms in a small popover.

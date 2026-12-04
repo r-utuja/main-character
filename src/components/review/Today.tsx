@@ -69,7 +69,7 @@ export function Today({ today }: { today: string }) {
   const hourLines = Object.entries(byLabel)
     .sort((a, b) => b[1] - a[1])
     .slice(0, 4)
-    .map(([id, h]) => `${byId.get(id)?.name ?? 'removed label'} · ${h}h`)
+    .map(([id, h]) => `${byId.get(id)?.name ?? 'no label'} · ${h}h`)
   const counted = countedSessions(sessions)
   const wins = winsFor(today, tasks, day.wins, settings.dayStartHour)
   const doneToday = wins.filter((w) => w.id.startsWith('task:'))

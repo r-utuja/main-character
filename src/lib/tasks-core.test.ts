@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { deadlineInfo } from './deadline'
 import { SEED_LABELS, labelsOfKind } from './labels-core'
-import { byPriority, defaultPriorityId, groupByPriority, isStale, onBoard, overLimit, reorderWithin } from './tasks-core'
+import { defaultPriorityId, groupByPriority, isStale, onBoard, overLimit, sortTasks, topTasks } from './tasks-core'
 
 const priorities = labelsOfKind(SEED_LABELS, 'priority')
 const HOUR = 3600000
@@ -20,14 +20,14 @@ describe('done visibility', () => {
 })
 
 describe('priorities', () => {
-  const tasks = [
-    { id: 'a', priorityId: 'priority-low', order: 0 },
-    { id: 'b', priorityId: undefined, order: 1 },
-    { id: 'c', priorityId: 'priority-urgent', order: 2 },
-    { id: 'd', priorityId: 'priority-urgent', order: 1 },
-  ]
-  it('sorts by rank then order, unknown last', () => {
-    expect(byPriority(tasks, priorities).map((t) => t.id)).toEqual(['d', 'c', 'a', 'b'])
+  const t = (id: string, priorityId: string | undefined, createdAt: number, deadline?: string) => ({ id, priorityId, createdAt, deadline, status: 'todo' as const, archived: false })
+  const tasks = [t('a', 'priority-low', 0), t('b', undefined, 1), t('c', 'priority-urgent', 2), t('d', 'priority-urgent', 3, '2026-12-09'), t('e', 'priority-urgent', 4, '2026-12-05')]
+  it('sorts by rank, then deadline, then age, unknown priority last', () => {
+    expect(sortTasks(tasks, priorities).map((x) => x.id)).toEqual(['e', 'd', 'c', 'a', 'b'])
+  })
+  it('takes the top ones that are not done', () => {
+    expect(topTasks([...tasks, { ...t('f', 'priority-urgent', 0, '2026-01-01'), status: 'done' as const }], priorities, 3).map((x) => x.id)).toEqual(['e', 'd', 'c'])
+    expect(topTasks([], priorities, 3)).toEqual([])
   })
   it('groups, skipping empty groups', () => {
     expect(groupByPriority(tasks, priorities).map((g) => g.priority?.id)).toEqual(['priority-urgent', 'priority-low', undefined])
@@ -37,10 +37,6 @@ describe('priorities', () => {
     expect(defaultPriorityId(priorities)).toBe('priority-medium')
     expect(defaultPriorityId([{ id: 'x' }])).toBe('x')
     expect(defaultPriorityId([])).toBeUndefined()
-  })
-  it('reorders inside a group', () => {
-    expect(reorderWithin([{ id: 'c', order: 2 }, { id: 'd', order: 5 }], ['d', 'c'])).toEqual([{ id: 'd', order: 2 }, { id: 'c', order: 3 }])
-    expect(reorderWithin([], [])).toEqual([])
   })
   it('only limits ongoing when a limit is set', () => {
     expect(overLimit(9, 0)).toBe(false)

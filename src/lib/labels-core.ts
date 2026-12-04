@@ -10,7 +10,6 @@ const seeds = (kind: LabelKind, list: Seed[]): Label[] =>
     name,
     color,
     order,
-    archived: false,
     ...(kind === 'activity' ? { isLeak: id === 'leak' } : {}),
   }))
 

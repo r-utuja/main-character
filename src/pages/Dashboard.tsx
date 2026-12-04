@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { deleteField, documentId, where } from 'firebase/firestore'
 import { format } from 'date-fns'
-import { Ongoing } from '../components/dashboard/Ongoing'
+import { TopThree } from '../components/dashboard/TopThree'
 import { Rituals, type RitualView } from '../components/dashboard/Rituals'
 import { SpentToday } from '../components/dashboard/SpentToday'
 import { TinyTodos } from '../components/dashboard/TinyTodos'
@@ -15,7 +15,7 @@ import { useDay } from '../hooks/useDay'
 import { useNow } from '../hooks/useNow'
 import { useUserDoc } from '../hooks/useUserDoc'
 import { dayEndsAt, dayKey, formatDuration, formatTime, hourLabel, lastKeys, shiftKey, weekRange } from '../lib/dates'
-import { habitStreak, missedYesterday, sumAmounts, tinyTodosFor, type HabitDay } from '../lib/metrics'
+import { habitStreak, missedYesterday, sumAmounts, type HabitDay } from '../lib/metrics'
 import { appliesOn } from '../lib/rituals-core'
 import type { DayDoc, Expense, Ritual } from '../types'
 
@@ -104,7 +104,7 @@ export default function Dashboard() {
           </div>
           {ritualsCard}
           {strip}
-          <TinyTodos todos={tinyTodosFor(day.mvdTodos, settings.mvdTodos)} onChange={(mvdTodos) => void patch({ mvdTodos })} />
+          <TinyTodos todos={day.mvdTodos ?? []} onChange={(mvdTodos) => void patch({ mvdTodos })} />
         </>
       ) : (
         <>
@@ -120,7 +120,7 @@ export default function Dashboard() {
           {strip}
           <div className="flex flex-wrap gap-[22px] items-start">
             <div className="flex-[3_1_440px] min-w-0 flex flex-col gap-[22px]">
-              <Ongoing today={today} />
+              <TopThree today={today} />
               <WeekSnapshot days={weekDays} />
             </div>
             <div className="flex-[2_1_320px] min-w-0 flex flex-col gap-[22px]">

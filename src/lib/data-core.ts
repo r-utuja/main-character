@@ -1,5 +1,5 @@
 // Pure checks for an exported backup file.
-export const COLLECTIONS = ['days', 'labels', 'rituals', 'tasks', 'plans', 'sessions', 'expenses', 'parked', 'weeks', 'months', 'habits', 'tickets', 'sprints', 'epics']
+export const COLLECTIONS = ['days', 'labels', 'rituals', 'tasks', 'entries', 'goals', 'milestones', 'plans', 'sessions', 'expenses', 'parked', 'weeks', 'months', 'habits', 'tickets', 'sprints', 'epics']
 
 export type Doc = Record<string, unknown>
 

@@ -16,10 +16,9 @@ interface Props {
 
 /** Label chip, deadline and plan name under a to-do title. */
 export function TaskMeta({ task, label, planTitle, today }: Props) {
-  if (!label && !task.deadline && !planTitle) return null
   return (
     <span className="flex flex-wrap items-center gap-2">
-      {label && <LabelChip label={label} />}
+      <LabelChip label={label} selected={!!label} />
       {task.deadline && task.status !== 'done' && <DeadlineText deadline={task.deadline} today={today} />}
       {planTitle && <span className="text-[11.5px] text-muted">↳ {planTitle}</span>}
     </span>

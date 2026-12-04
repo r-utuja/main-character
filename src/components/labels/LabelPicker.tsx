@@ -6,6 +6,8 @@ import { nextOrder } from '../../lib/labels-core'
 import { PALETTE } from '../../lib/palette'
 import type { LabelKind } from '../../types'
 import { Button } from '../ui/Button'
+import { TrashIcon } from '../ui/TrashIcon'
+import { useDeleteLabel } from './useDeleteLabel'
 import { ColorPicker } from './ColorPicker'
 import { LabelChip } from './LabelChip'
 
@@ -20,22 +22,22 @@ interface Props {
 /** Pick one label of a kind, or make a new one on the spot. Safe to use inside a form. */
 export function LabelPicker({ kind, value, onChange, clearable = false }: Props) {
   const { user } = useAuth()
-  const { all, active, loading } = useLabels(kind)
+  const { all, loading } = useLabels(kind)
+  const remove = useDeleteLabel(kind, (id, moveTo) => {
+    if (id === value) onChange(moveTo)
+  })
   const [adding, setAdding] = useState(false)
   const [name, setName] = useState('')
   const [color, setColor] = useState(PALETTE[0].color)
 
-  // Archived labels are hidden, except the one already chosen.
-  const shown = all.filter((l) => !l.archived || l.id === value)
-
   const open = () => {
-    setColor(PALETTE[active.length % PALETTE.length].color)
+    setColor(PALETTE[all.length % PALETTE.length].color)
     setAdding(true)
   }
   const create = () => {
     const trimmed = name.trim()
     if (!trimmed || !user) return
-    onChange(addLabel(user.uid, { kind, name: trimmed, color, order: nextOrder(all), archived: false }))
+    onChange(addLabel(user.uid, { kind, name: trimmed, color, order: nextOrder(all) }))
     setName('')
     setAdding(false)
   }
@@ -45,8 +47,19 @@ export function LabelPicker({ kind, value, onChange, clearable = false }: Props)
   return (
     <div className="flex flex-col gap-2">
       <div role="group" aria-label={`${kind} label`} className="flex flex-wrap items-center gap-2">
-        {shown.map((l) => (
-          <LabelChip key={l.id} label={l} selected={l.id === value} aria-pressed={l.id === value} onClick={() => onChange(clearable && l.id === value ? '' : l.id)} />
+        {all.map((l) => (
+          <span key={l.id} className="group relative inline-flex">
+            <LabelChip label={l} selected={l.id === value} aria-pressed={l.id === value} onClick={() => onChange(clearable && l.id === value ? '' : l.id)} />
+            <button
+              type="button"
+              aria-label={`delete label ${l.name}`}
+              title="delete label"
+              onClick={() => remove.ask(l)}
+              className="absolute -top-2.5 -right-2 w-6 h-6 rounded-full flex items-center justify-center bg-surface-2 border border-line-strong text-text p-0 opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto focus-visible:opacity-100 focus-visible:pointer-events-auto"
+            >
+              <TrashIcon size={12} />
+            </button>
+          </span>
         ))}
         {!adding && (
           <button type="button" onClick={open} className="min-h-[36px] px-3 rounded-full bg-transparent border-[1.5px] border-dashed border-line-strong text-xs font-bold text-muted">
@@ -80,6 +93,7 @@ export function LabelPicker({ kind, value, onChange, clearable = false }: Props)
           </div>
         </div>
       )}
+      {remove.dialog}
     </div>
   )
 }

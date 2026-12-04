@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { useAuth } from '../../hooks/useAuth'
 import { useCollection } from '../../hooks/useCollection'
-import { deleteTask, saveTask, type TaskDraft } from '../../lib/tasks'
+import { saveTask, type TaskDraft } from '../../lib/tasks'
+import { DeleteTask } from './DeleteTask'
 import { STATUSES } from '../../lib/tasks-core'
 import type { Plan, Task, TaskStatus } from '../../types'
 import { LabelPicker } from '../labels/LabelPicker'
@@ -13,7 +14,6 @@ import { capsCls, fieldCls } from '../ui/formClasses'
 export function TaskPanel({ task, onClose }: { task: Task; onClose: () => void }) {
   const { user } = useAuth()
   const { items: plans } = useCollection<Omit<Plan, 'id'>>('plans')
-  const [sure, setSure] = useState(false)
   const [d, setD] = useState<TaskDraft>({
     title: task.title,
     status: task.status,
@@ -86,17 +86,9 @@ export function TaskPanel({ task, onClose }: { task: Task; onClose: () => void }
         <Button variant="ghost" onClick={onClose}>
           cancel
         </Button>
-        <Button
-          variant="ghost"
-          className="ml-auto"
-          onClick={() => {
-            if (!sure) return setSure(true)
-            if (user) deleteTask(user.uid, task.id)
-            onClose()
-          }}
-        >
-          {sure ? 'really delete?' : 'delete'}
-        </Button>
+        <span className="ml-auto">
+          <DeleteTask task={task} onDeleted={onClose} />
+        </span>
       </div>
     </SidePanel>
   )

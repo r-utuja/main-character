@@ -11,7 +11,7 @@ interface Props {
 /** The priority chip: click it to change the priority. */
 export function PrioritySelect({ priorities, value, title, onChange }: Props) {
   const current = priorities.find((p) => p.id === value)
-  const options = priorities.filter((p) => !p.archived || p.id === value)
+
   return (
     <select
       aria-label={`priority of ${title}`}
@@ -22,7 +22,7 @@ export function PrioritySelect({ priorities, value, title, onChange }: Props) {
       style={current ? { background: current.color, borderColor: current.color, color: textOn(current.color) } : undefined}
     >
       {!current && <option value="">priority</option>}
-      {options.map((p) => (
+      {priorities.map((p) => (
         <option key={p.id} value={p.id} style={{ background: '#1D1A23', color: '#F3EFE7' }}>
           {p.name}
         </option>

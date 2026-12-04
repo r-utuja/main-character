@@ -32,8 +32,6 @@ export function useUserDoc(): { settings: UserDoc; loading: boolean } {
     ...stored,
     pomodoro: { ...base.pomodoro, ...stored?.pomodoro },
     appearance: { ...base.appearance, ...stored?.appearance },
-    // v1 kept the tiny wins under mvdTasks
-    mvdTodos: stored?.mvdTodos ?? stored?.mvdTasks ?? base.mvdTodos,
   }
   return { settings, loading }
 }

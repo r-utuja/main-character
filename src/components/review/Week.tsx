@@ -68,11 +68,11 @@ export function Week({ today }: { today: string }) {
 
   const cards: WrappedCard[] = [
     { title: 'total tracked', big: `${totalHours(byLabel)}h`, sub: 'every logged hour this week', bg: '#B8A6FF' },
-    { title: 'top label', big: top ? (activity.byId.get(top[0])?.name ?? 'removed label') : 'wide open', sub: top ? `${top[1]} hours` : 'nothing logged yet', bg: (top && activity.byId.get(top[0])?.color) || '#86CBFF' },
+    { title: 'top label', big: top ? (activity.byId.get(top[0])?.name ?? 'no label') : 'wide open', sub: top ? `${top[1]} hours` : 'nothing logged yet', bg: (top && activity.byId.get(top[0])?.color) || '#86CBFF' },
     { title: 'best focus hour', big: peak === null ? 'tbd' : `${hourLabel(peak)}:00`, sub: peak === null ? 'no focus sessions this week' : 'the start of your strongest 3 hours', bg: '#86CBFF' },
     { title: 'most productive day', big: productive ? format(parseISO(productive), 'EEEE').toLowerCase() : 'any of them', sub: 'tracked hours plus to-dos finished', bg: '#CDF56A' },
     { title: 'longest ritual streak', big: streak?.run ? `${streak.run} in a row` : 'fresh start', sub: streak?.run ? streak.name : 'next week is a clean slate', bg: '#FF8FB8' },
-    { title: 'top money label', big: spend ? (money.byId.get(spend[0])?.name ?? 'removed label') : 'nothing spent', sub: spend ? `${settings.currency}${Math.round(spend[1]).toLocaleString('en-IN')}` : undefined, bg: '#FFA36C' },
+    { title: 'top money label', big: spend ? (money.byId.get(spend[0])?.name ?? 'no label') : 'nothing spent', sub: spend ? `${settings.currency}${Math.round(spend[1]).toLocaleString('en-IN')}` : undefined, bg: '#FFA36C' },
     { title: 'wins', big: `${wins.length} in the jar`, sub: wins.slice(-4).map((w) => w.text).join('\n') || undefined, bg: '#FFE27A' },
     {
       title: 'your main character moment',

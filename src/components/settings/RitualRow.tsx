@@ -34,7 +34,7 @@ export function RitualRow({ ritual, onChange, onRemove }: Props) {
           {open ? 'close' : 'edit'}
         </button>
         <button type="button" onClick={onRemove} className="min-h-[44px] px-2 bg-transparent border-0 text-xs font-bold text-muted hover:text-text">
-          remove
+          delete
         </button>
       </div>
       {open && (
@@ -58,8 +58,8 @@ export function RitualRow({ ritual, onChange, onRemove }: Props) {
           <Field label="colour">
             <ColorPicker value={ritual.color} onChange={(color) => onChange({ color })} />
           </Field>
-          <Field label="tiny version (for minimum viable days)">
-            <TextField value={ritual.tiny} label={`tiny version of ${ritual.name}`} onCommit={(tiny) => onChange({ tiny })} />
+          <Field label="tiny version (optional, shown on minimum viable days)">
+            <TextField allowEmpty placeholder="leave empty to show just the name" value={ritual.tiny ?? ''} label={`tiny version of ${ritual.name}`} onCommit={(tiny) => onChange({ tiny })} />
           </Field>
           <Field label="days it applies">
             <div className="flex flex-wrap gap-1.5">
