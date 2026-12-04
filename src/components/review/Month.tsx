@@ -3,10 +3,7 @@ import { documentId, where } from 'firebase/firestore'
 import { format, parseISO } from 'date-fns'
 import { useCollection } from '../../hooks/useCollection'
 import { useNow } from '../../hooks/useNow'
-import { useTasks } from '../../hooks/useTasks'
 import { useUserDoc } from '../../hooks/useUserDoc'
-import { useGoals } from '../../hooks/useGoals'
-import { goalProgress } from '../../lib/goals-core'
 import { shiftPeriod } from '../../lib/plans-core'
 import { moodColor, monthCells, writtenWins } from '../../lib/review-core'
 import { Segmented } from '../ui/Segmented'
@@ -27,13 +24,9 @@ export function Month({ today }: { today: string }) {
   const previous = shiftPeriod('month', month, -1)
 
   const { items: days, loading } = useCollection<Partial<DayDoc>>('days', [where(documentId(), '>=', `${month}-01`), where(documentId(), '<=', `${month}-31`)], month)
-  const { goals, milestones } = useGoals()
   const { items: months } = useCollection<MonthDoc>('months')
-  const { tasks } = useTasks()
 
   const byDate = new Map(days.map((d) => [d.id, d]))
-  const monthGoals = goals.filter((g) => g.month === month)
-  const completed = monthGoals.filter((g) => goalProgress(g, milestones, tasks).complete)
   const capsuleOf = (m: string) => months.find((x) => x.id === m)?.capsule
   const letter = capsuleOf(previous)
 
@@ -94,18 +87,6 @@ export function Month({ today }: { today: string }) {
           </Card>
 
           <div className="flex flex-col gap-[22px]">
-            <Card className="flex flex-col gap-2">
-              <h2 className={cardTitleCls}>goals completed</h2>
-              {completed.length === 0 ? (
-                <p className="m-0 text-sm text-muted">{monthGoals.length === 0 ? 'no goals this month.' : 'still cooking. no rush.'}</p>
-              ) : (
-                completed.map((p) => (
-                  <span key={p.id} className="text-sm font-semibold">
-                    {p.title}
-                  </span>
-                ))
-              )}
-            </Card>
             {month === thisMonth && letter && now.getTime() >= letter.unlocksAt && (
               <Card className="flex flex-col gap-2 border-2 border-lime">
                 <h2 className={cardTitleCls}>a letter from last month</h2>

@@ -155,3 +155,8 @@ Where the spec was ambiguous, the simplest option matching the mockups was chose
 - Count = focus sessions since the last count reset; time = the sum of their real minutes. Breaks are never saved.
 - "done early" while paused ends the timeline block at the moment you press it.
 - "logs as" can be left empty. Money entries with no label (or a removed one) show as "no label".
+
+## After v3: plans section removed
+
+- The plans page, its nav item, the quick capture "goal" tab, the goal fields on a to-do and "goals completed" in the month review are gone.
+- Nothing stored is deleted. Old plans, goals and milestones stay in the database and the export; to-dos that came from them stay in the list.

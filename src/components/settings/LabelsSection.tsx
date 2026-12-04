@@ -13,7 +13,7 @@ import { SettingCard } from './fields'
 import { LabelRow } from './LabelRow'
 
 const HINTS: Record<LabelKind, string> = {
-  activity: 'shared by tracking, to-dos, goals and pomodoro. weekly target 0 = no target.',
+  activity: 'shared by tracking, to-dos and pomodoro. weekly target 0 = no target.',
   money: 'what your spending gets filed under.',
   priority: 'top of the list = most important. drag to re-rank.',
 }

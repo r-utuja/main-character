@@ -12,7 +12,6 @@ import Login from './pages/Login'
 const Dashboard = lazy(() => import('./pages/Dashboard'))
 const Focus = lazy(() => import('./pages/Focus'))
 const Board = lazy(() => import('./pages/Board'))
-const Plans = lazy(() => import('./pages/Plans'))
 const Track = lazy(() => import('./pages/Track'))
 const Money = lazy(() => import('./pages/Money'))
 const Review = lazy(() => import('./pages/Review'))
@@ -73,7 +72,6 @@ export default function App() {
             <Route index element={<Page><Dashboard /></Page>} />
             <Route path="focus" element={<Page><Focus /></Page>} />
             <Route path="board" element={<Page><Board /></Page>} />
-            <Route path="plans" element={<Page><Plans /></Page>} />
             <Route path="track" element={<Page><Track /></Page>} />
             <Route path="money" element={<Page><Money /></Page>} />
             <Route path="review" element={<Page><Review /></Page>} />

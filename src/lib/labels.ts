@@ -35,7 +35,7 @@ export function deleteRitual(uid: string, id: string) {
 
 /** Where each kind of label is referenced. */
 const USES: Record<LabelKind, { name: string; field: string }[]> = {
-  activity: ['tasks', 'goals', 'entries', 'sessions'].map((name) => ({ name, field: 'labelId' })),
+  activity: ['tasks', 'entries', 'sessions'].map((name) => ({ name, field: 'labelId' })),
   money: [{ name: 'expenses', field: 'labelId' }],
   priority: [{ name: 'tasks', field: 'priorityId' }],
 }

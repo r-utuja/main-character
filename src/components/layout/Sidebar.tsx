@@ -39,15 +39,6 @@ const ITEMS = [
     ),
   },
   {
-    to: '/plans',
-    label: 'plans',
-    icon: (
-      <svg {...ICON}>
-        <path d="M5 21V4M5 4h12l-2.5 4L17 12H5" />
-      </svg>
-    ),
-  },
-  {
     to: '/track',
     label: 'track',
     icon: (

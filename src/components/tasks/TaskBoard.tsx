@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { DndContext, PointerSensor, useDraggable, useDroppable, useSensor, useSensors } from '@dnd-kit/core'
 import { useLabels } from '../../hooks/useLabels'
 import { STATUSES, sortTasks } from '../../lib/tasks-core'
-import type { Goal, Task, TaskStatus } from '../../types'
+import type { Task, TaskStatus } from '../../types'
 import { LabelChip } from '../labels/LabelChip'
 import { TaskMeta } from './TaskMeta'
 
@@ -45,14 +45,13 @@ function Card({ id, onOpen, children }: { id: string; onOpen: () => void; childr
 
 interface Props {
   visible: Task[]
-  goals: Goal[]
   today: string
   limit: number
   onStatus: (task: Task, status: TaskStatus) => void
   onOpen: (task: Task) => void
 }
 
-export function TaskBoard({ visible, goals, today, limit, onStatus, onOpen }: Props) {
+export function TaskBoard({ visible, today, limit, onStatus, onOpen }: Props) {
   const priorities = useLabels('priority')
   const activity = useLabels('activity')
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }))
@@ -77,7 +76,7 @@ export function TaskBoard({ visible, goals, today, limit, onStatus, onOpen }: Pr
                   <Card key={t.id} id={t.id} onOpen={() => onOpen(t)}>
                     <span className={`text-sm font-semibold break-words ${t.status === 'done' ? 'line-through text-muted' : ''}`}>{t.title}</span>
                     {priority && <LabelChip label={priority} selected={false} />}
-                    <TaskMeta task={t} today={today} label={t.labelId ? activity.byId.get(t.labelId) : undefined} goalTitle={goals.find((g) => g.id === t.goalId)?.title} />
+                    <TaskMeta task={t} today={today} label={t.labelId ? activity.byId.get(t.labelId) : undefined} />
                   </Card>
                 )
               })}

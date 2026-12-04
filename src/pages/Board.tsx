@@ -6,7 +6,6 @@ import { useMoveTask } from '../components/tasks/useMoveTask'
 import { Segmented } from '../components/ui/Segmented'
 import { loadingCls, pageTitleCls } from '../components/ui/formClasses'
 import { useAuth } from '../hooks/useAuth'
-import { useGoals } from '../hooks/useGoals'
 import { useNow } from '../hooks/useNow'
 import { useTasks } from '../hooks/useTasks'
 import { useUserDoc } from '../hooks/useUserDoc'
@@ -20,7 +19,6 @@ export default function Board() {
   const { settings } = useUserDoc()
   const today = dayKey(useNow(), settings.dayStartHour)
   const { tasks, visible, loading } = useTasks()
-  const { goals } = useGoals()
   const { move, dialog } = useMoveTask(tasks)
   const [view, setView] = useState<View>(() => (readPref('mc.boardView') === 'board' ? 'board' : 'list'))
   const [openId, setOpenId] = useState<string | null>(null)
@@ -51,9 +49,9 @@ export default function Board() {
       {loading || !user ? (
         <p className={loadingCls}>LOADING…</p>
       ) : view === 'list' ? (
-        <TaskList uid={user.uid} all={tasks} visible={visible} goals={goals} today={today} onStatus={move} onOpen={(t) => setOpenId(t.id)} />
+        <TaskList uid={user.uid} all={tasks} visible={visible} today={today} onStatus={move} onOpen={(t) => setOpenId(t.id)} />
       ) : (
-        <TaskBoard visible={visible} goals={goals} today={today} limit={settings.ongoingLimit} onStatus={move} onOpen={(t) => setOpenId(t.id)} />
+        <TaskBoard visible={visible} today={today} limit={settings.ongoingLimit} onStatus={move} onOpen={(t) => setOpenId(t.id)} />
       )}
 
       {open && <TaskPanel key={open.id} task={open} onClose={() => setOpenId(null)} />}
