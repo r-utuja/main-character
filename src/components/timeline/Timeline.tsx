@@ -99,7 +99,7 @@ export function Timeline({ dates, entries, today, now, dayStartHour }: Props) {
 
   return (
     <div className="overflow-x-auto py-0.5">
-      <div className="min-w-[720px] flex flex-col gap-1.5">
+      <div className="min-w-[560px] flex flex-col gap-1.5">
         {dates.map((date) => {
           const preview = drag && drag.date === date && drag.moved ? dragRange(drag.mode, drag.origin, drag.from, drag.to) : null
           return (

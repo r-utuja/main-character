@@ -1,6 +1,6 @@
 # main character (mc.)
 
-A desktop-first personal planner: dashboard, pomodoro focus room, to-do list and board, plans, hour tracker, money, review and settings. Sign in with Google and get your own private workspace.
+A desktop-first personal planner: dashboard, pomodoro focus room, to-do list and board, goal plans, timeline tracker, money, review and settings. Sign in with Google and get your own private workspace.
 
 Spec: [docs/SPEC.md](docs/SPEC.md). Decisions log: [docs/DECISIONS.md](docs/DECISIONS.md). Working rules for Claude: [CLAUDE.md](CLAUDE.md).
 

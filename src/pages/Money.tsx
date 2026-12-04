@@ -61,10 +61,9 @@ export default function Money() {
   const used = budget > 0 ? (spentMonth / budget) * 100 : 0
   const totals = labelTotals(month)
   const nudge = spendNudge(totals)
-  const byCat = labels.all
-    
-    .map((l) => ({ id: l.id, amount: totals[l.id] ?? 0, budget: l.monthlyBudget ?? 0 }))
-    .sort((a, b) => b.amount - a.amount)
+  const known = labels.all.map((l) => ({ id: l.id, amount: totals[l.id] ?? 0, budget: l.monthlyBudget ?? 0 }))
+  const unlabelled = Object.entries(totals).reduce((sum, [id, amount]) => (labels.byId.has(id) ? sum : sum + amount), 0)
+  const byCat = [...known, ...(unlabelled > 0 ? [{ id: '', amount: unlabelled, budget: 0 }] : [])].sort((x, y) => y.amount - x.amount)
   const maxCat = Math.max(1, ...byCat.map((c) => c.amount))
   const stackBase = Math.max(budget, spentMonth, 1)
   const verdict = budgetVerdict(spentMonth, budget, gone)
