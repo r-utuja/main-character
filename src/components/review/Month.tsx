@@ -5,9 +5,11 @@ import { useCollection } from '../../hooks/useCollection'
 import { useNow } from '../../hooks/useNow'
 import { useTasks } from '../../hooks/useTasks'
 import { useUserDoc } from '../../hooks/useUserDoc'
-import { planProgress, shiftPeriod } from '../../lib/plans-core'
+import { useGoals } from '../../hooks/useGoals'
+import { goalProgress } from '../../lib/goals-core'
+import { shiftPeriod } from '../../lib/plans-core'
 import { MOODS, monthCells, winsFor } from '../../lib/review-core'
-import type { DayDoc, MonthDoc, Plan } from '../../types'
+import type { DayDoc, MonthDoc } from '../../types'
 import { Card } from '../ui/Card'
 import { cardTitleCls, loadingCls } from '../ui/formClasses'
 import { Modal } from '../ui/Modal'
@@ -23,13 +25,13 @@ export function Month({ today }: { today: string }) {
   const previous = shiftPeriod('month', month, -1)
 
   const { items: days, loading } = useCollection<Partial<DayDoc>>('days', [where(documentId(), '>=', `${month}-01`), where(documentId(), '<=', `${month}-31`)], month)
-  const { items: plans } = useCollection<Omit<Plan, 'id'>>('plans')
+  const { goals, milestones } = useGoals()
   const { items: months } = useCollection<MonthDoc>('months')
   const { tasks } = useTasks()
 
   const byDate = new Map(days.map((d) => [d.id, d]))
-  const monthPlans = plans.filter((p) => p.horizon === 'month' && p.period === month && !p.dropped)
-  const completed = monthPlans.filter((p) => planProgress(p, tasks).complete)
+  const monthGoals = goals.filter((g) => g.month === month)
+  const completed = monthGoals.filter((g) => goalProgress(g, milestones, tasks).complete)
   const capsuleOf = (m: string) => months.find((x) => x.id === m)?.capsule
   const letter = capsuleOf(previous)
 
@@ -74,9 +76,9 @@ export function Month({ today }: { today: string }) {
 
           <div className="flex flex-col gap-[22px]">
             <Card className="flex flex-col gap-2">
-              <h2 className={cardTitleCls}>monthly plans completed</h2>
+              <h2 className={cardTitleCls}>goals completed</h2>
               {completed.length === 0 ? (
-                <p className="m-0 text-sm text-muted">{monthPlans.length === 0 ? 'no monthly plans here.' : 'still cooking. no rush.'}</p>
+                <p className="m-0 text-sm text-muted">{monthGoals.length === 0 ? 'no goals this month.' : 'still cooking. no rush.'}</p>
               ) : (
                 completed.map((p) => (
                   <span key={p.id} className="text-sm font-semibold">

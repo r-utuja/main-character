@@ -1,6 +1,6 @@
 const arrow = 'w-11 h-11 bg-transparent border-0 text-text text-xl disabled:opacity-30'
 
-export function Arrows({ title, onEarlier, onLater, laterDisabled }: { title: string; onEarlier: () => void; onLater: () => void; laterDisabled: boolean }) {
+export function Arrows({ title, onEarlier, onLater, laterDisabled = false }: { title: string; onEarlier: () => void; onLater: () => void; laterDisabled?: boolean }) {
   return (
     <div className="flex items-center gap-0.5">
       <button type="button" aria-label="Earlier" onClick={onEarlier} className={`${arrow} -ml-3`}>

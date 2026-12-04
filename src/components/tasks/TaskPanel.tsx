@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { useAuth } from '../../hooks/useAuth'
-import { useCollection } from '../../hooks/useCollection'
+import { useGoals } from '../../hooks/useGoals'
 import { saveTask, type TaskDraft } from '../../lib/tasks'
 import { DeleteTask } from './DeleteTask'
 import { STATUSES } from '../../lib/tasks-core'
-import type { Plan, Task, TaskStatus } from '../../types'
+import type { Task, TaskStatus } from '../../types'
 import { LabelPicker } from '../labels/LabelPicker'
 import { Button } from '../ui/Button'
 import { SidePanel } from '../ui/SidePanel'
@@ -13,18 +13,21 @@ import { capsCls, fieldCls } from '../ui/formClasses'
 /** Edit every field of a to-do, or delete it. */
 export function TaskPanel({ task, onClose }: { task: Task; onClose: () => void }) {
   const { user } = useAuth()
-  const { items: plans } = useCollection<Omit<Plan, 'id'>>('plans')
+  const { goals, milestones } = useGoals()
   const [d, setD] = useState<TaskDraft>({
     title: task.title,
     status: task.status,
     labelId: task.labelId ?? '',
     priorityId: task.priorityId ?? '',
     deadline: task.deadline ?? '',
-    planId: task.planId ?? '',
+    goalId: task.goalId ?? '',
+    milestoneId: task.milestoneId ?? '',
+    day: task.day ?? '',
     note: task.note ?? '',
   })
   const set = <K extends keyof TaskDraft>(key: K, value: TaskDraft[K]) => setD((prev) => ({ ...prev, [key]: value }))
-  const pickable = plans.filter((p) => (!p.dropped && !p.done) || p.id === d.planId)
+  const pickable = goals.filter((g) => !g.done || g.id === d.goalId)
+  const steps = milestones.filter((m) => m.goalId === d.goalId)
 
   return (
     <SidePanel
@@ -64,12 +67,29 @@ export function TaskPanel({ task, onClose }: { task: Task; onClose: () => void }
           <input type="date" value={d.deadline} onChange={(e) => set('deadline', e.target.value)} className={fieldCls} />
         </label>
         <label className="flex flex-col gap-1.5">
-          <span className={capsCls}>PLAN</span>
-          <select value={d.planId} onChange={(e) => set('planId', e.target.value)} className={fieldCls}>
+          <span className={capsCls}>DAY</span>
+          <input type="date" value={d.day} onChange={(e) => set('day', e.target.value)} className={fieldCls} />
+        </label>
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <label className="flex flex-col gap-1.5">
+          <span className={capsCls}>GOAL</span>
+          <select value={d.goalId} onChange={(e) => setD((prev) => ({ ...prev, goalId: e.target.value, milestoneId: '' }))} className={fieldCls}>
             <option value="">none</option>
-            {pickable.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.title}
+            {pickable.map((g) => (
+              <option key={g.id} value={g.id}>
+                {g.title}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="flex flex-col gap-1.5">
+          <span className={capsCls}>MILESTONE</span>
+          <select value={d.milestoneId} disabled={steps.length === 0} onChange={(e) => set('milestoneId', e.target.value)} className={fieldCls}>
+            <option value="">none</option>
+            {steps.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.title}
               </option>
             ))}
           </select>

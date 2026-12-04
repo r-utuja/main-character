@@ -1,26 +1,25 @@
 import { useEffect, useState } from 'react'
 import { addDoc, collection } from 'firebase/firestore'
 import { Modal } from '../ui/Modal'
-import { Segmented } from '../ui/Segmented'
+
 import { fieldCls } from '../ui/formClasses'
 import { useAuth } from '../../hooks/useAuth'
 import { useLabels } from '../../hooks/useLabels'
 import { useUserDoc } from '../../hooks/useUserDoc'
 import { dayKey } from '../../lib/dates'
 import { db } from '../../lib/firebase'
-import { addPlan } from '../../lib/plans'
-import { periodFor, periodRange } from '../../lib/plans-core'
+import { addGoal } from '../../lib/goals'
+import { periodRange } from '../../lib/plans-core'
 import { addTask } from '../../lib/tasks'
 import { defaultPriorityId } from '../../lib/tasks-core'
 import { toast } from '../../lib/toast'
 import { safeWrite } from '../../lib/write'
-import type { Horizon } from '../../types'
 
-type Kind = 'todo' | 'plan' | 'expense' | 'thought'
+type Kind = 'todo' | 'goal' | 'expense' | 'thought'
 
 const TABS: { kind: Kind; label: string; hint: string }[] = [
   { kind: 'todo', label: 'to-do', hint: 'lands in to do' },
-  { kind: 'plan', label: 'plan', hint: 'a goal with a deadline' },
+  { kind: 'goal', label: 'goal', hint: 'lands in plans, by its deadline' },
   { kind: 'expense', label: 'expense', hint: 'start with the amount, like 120 chai' },
   { kind: 'thought', label: 'thought', hint: 'parks it for the daily review' },
 ]
@@ -31,7 +30,7 @@ export function QuickCapture() {
   const { settings } = useUserDoc()
   const [open, setOpen] = useState(false)
   const [kind, setKind] = useState<Kind>('todo')
-  const [horizon, setHorizon] = useState<Horizon>('week')
+
   const [deadline, setDeadline] = useState('')
   const [text, setText] = useState('')
   const priorities = useLabels('priority')
@@ -60,8 +59,7 @@ export function QuickCapture() {
   }
 
   const today = dayKey(new Date(), settings.dayStartHour)
-  const endOfPeriod = periodRange(horizon, periodFor(horizon, today, settings.weekStartsOn), settings.weekStartsOn).end
-  const due = deadline || endOfPeriod
+  const due = deadline || periodRange('month', today.slice(0, 7)).end
 
   const submit = async () => {
     const value = text.trim()
@@ -73,10 +71,10 @@ export function QuickCapture() {
       const ok = await addTask(uid, { title: value, order: Date.now(), priorityId: defaultPriorityId(priorities.all) })
       if (!ok) return
       toast('added to your list.')
-    } else if (kind === 'plan') {
-      const ok = await addPlan(uid, { title: value, horizon, period: periodFor(horizon, due, settings.weekStartsOn), deadline: due })
+    } else if (kind === 'goal') {
+      const ok = await addGoal(uid, { title: value, month: due.slice(0, 7), deadline: due })
       if (!ok) return
-      toast('plan added.')
+      toast('goal added.')
     } else if (kind === 'expense') {
       const m = value.match(/^\D{0,4}?\s*(\d[\d,]*)\s*(.*)$/)
       if (!m) {
@@ -127,23 +125,11 @@ export function QuickCapture() {
           placeholder="type it, press enter"
           className="min-h-[56px] rounded-btn bg-ink border-[1.5px] border-line-strong px-4 text-base text-text"
         />
-        {kind === 'plan' && (
-          <div className="flex flex-wrap items-center gap-3">
-            <Segmented
-              label="Horizon"
-              value={horizon}
-              onChange={(h) => {
-                setHorizon(h)
-                setDeadline('')
-              }}
-              options={[
-                { value: 'day', label: 'today' },
-                { value: 'week', label: 'this week' },
-                { value: 'month', label: 'this month' },
-              ]}
-            />
-            <input type="date" aria-label="deadline" value={due} onChange={(e) => setDeadline(e.target.value)} className={`${fieldCls} !w-44 font-mono`} />
-          </div>
+        {kind === 'goal' && (
+          <label className="flex items-center gap-3 text-sm text-text-soft">
+            deadline
+            <input type="date" value={due} onChange={(e) => setDeadline(e.target.value)} className={`${fieldCls} !w-44 font-mono`} />
+          </label>
         )}
         <div className="flex justify-between font-mono text-[11px] text-muted">
           <span>{TABS.find((t) => t.kind === kind)?.hint}</span>

@@ -132,3 +132,12 @@ Where the spec was ambiguous, the simplest option matching the mockups was chose
 - Donut and stickers follow the today / last 7 days switch (when paged back: that window's last day, or its 7 days). Peak focus hours uses 14 days of sessions.
 - A pomodoro block runs from the real start to the real end. If pauses would add more than 15 minutes, it is the worked minutes ending at the end. No room means no block; the session still counts.
 - A session without a label stays unlabelled.
+
+## v3, phase D: goals
+
+- Weeks are ISO weeks (Monday first); a week belongs to the month holding its Thursday.
+- A goal or milestone ticked or "marked done" counts as complete even with unfinished children. "not done yet" in its edit dialog undoes it.
+- Moving a goal's deadline moves it to that month; moving a milestone's deadline moves it to that week.
+- A new milestone's deadline is its week's end; a new goal's is the month's end.
+- Deleting a goal removes its milestones; you choose whether its to-dos go too. Deleting a milestone keeps its to-dos under the goal ("not in a milestone").
+- A to-do's "day" is separate from its deadline.

@@ -3,7 +3,7 @@ import { addTask, updateTask } from '../../lib/tasks'
 import { defaultPriorityId, groupByPriority } from '../../lib/tasks-core'
 import { DeleteTask } from './DeleteTask'
 import { nextOrder } from '../../lib/labels-core'
-import type { Plan, Task, TaskStatus } from '../../types'
+import type { Goal, Task, TaskStatus } from '../../types'
 import { Checkbox } from '../ui/Checkbox'
 import { capsCls } from '../ui/formClasses'
 import { PrioritySelect } from './PrioritySelect'
@@ -14,14 +14,14 @@ interface Props {
   uid: string
   all: Task[]
   visible: Task[]
-  plans: Plan[]
+  goals: Goal[]
   today: string
   onStatus: (task: Task, status: TaskStatus) => void
   onOpen: (task: Task) => void
 }
 
 /** The to-do list: quick add, then open to-dos grouped by priority. */
-export function TaskList({ uid, all, visible, plans, today, onStatus, onOpen }: Props) {
+export function TaskList({ uid, all, visible, goals, today, onStatus, onOpen }: Props) {
   const priorities = useLabels('priority')
   const activity = useLabels('activity')
   const open = visible.filter((t) => t.status !== 'done')
@@ -33,7 +33,7 @@ export function TaskList({ uid, all, visible, plans, today, onStatus, onOpen }: 
       <Checkbox checked={task.status === 'done'} label={`done: ${task.title}`} onChange={(on) => onStatus(task, on ? 'done' : 'todo')} />
       <button type="button" onClick={() => onOpen(task)} className="flex-1 min-w-0 flex flex-col items-start gap-1 bg-transparent border-0 p-0 py-1 text-left text-text">
         <span className={`text-[15px] font-semibold break-words ${task.status === 'done' ? 'line-through text-muted' : ''}`}>{task.title}</span>
-        <TaskMeta task={task} today={today} label={task.labelId ? activity.byId.get(task.labelId) : undefined} planTitle={plans.find((p) => p.id === task.planId)?.title} />
+        <TaskMeta task={task} today={today} label={task.labelId ? activity.byId.get(task.labelId) : undefined} goalTitle={goals.find((g) => g.id === task.goalId)?.title} />
       </button>
       {(task.status === 'ongoing' || task.status === 'review') && <span className="font-mono text-[11px] text-lime shrink-0">{task.status}</span>}
       {task.status !== 'done' && <PrioritySelect priorities={priorities.all} value={task.priorityId} title={task.title} onChange={(id) => updateTask(uid, task.id, { priorityId: id })} />}

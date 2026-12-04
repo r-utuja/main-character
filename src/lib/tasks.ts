@@ -6,7 +6,7 @@ import type { Task, TaskStatus } from '../types'
 
 const taskRef = (uid: string, id: string) => doc(db, 'users', uid, 'tasks', id)
 
-export function addTask(uid: string, data: Pick<Task, 'title' | 'order'> & Partial<Pick<Task, 'labelId' | 'priorityId' | 'planId' | 'deadline' | 'note' | 'goalId' | 'milestoneId' | 'day'>>) {
+export function addTask(uid: string, data: Pick<Task, 'title' | 'order'> & Partial<Pick<Task, 'labelId' | 'priorityId' | 'deadline' | 'note' | 'goalId' | 'milestoneId' | 'day'>>) {
   const task: Omit<Task, 'id'> = { status: 'todo', createdAt: Date.now(), archived: false, ...data }
   return safeWrite(() => setDoc(doc(collection(db, 'users', uid, 'tasks')), task))
 }
@@ -25,7 +25,7 @@ export function setStatus(uid: string, task: Task, status: TaskStatus) {
   void safeWrite(() => updateDoc(taskRef(uid, task.id), statusFields(task, status)))
 }
 
-export type TaskDraft = Pick<Task, 'title' | 'status'> & { labelId: string; priorityId: string; deadline: string; planId: string; note: string }
+export type TaskDraft = Pick<Task, 'title' | 'status'> & { labelId: string; priorityId: string; deadline: string; goalId: string; milestoneId: string; day: string; note: string }
 
 /** Save every field from the side panel. Empty optional fields are removed. */
 export function saveTask(uid: string, task: Task, d: TaskDraft) {
@@ -35,7 +35,9 @@ export function saveTask(uid: string, task: Task, d: TaskDraft) {
       labelId: d.labelId || deleteField(),
       priorityId: d.priorityId || deleteField(),
       deadline: d.deadline || deleteField(),
-      planId: d.planId || deleteField(),
+      goalId: d.goalId || deleteField(),
+      milestoneId: d.milestoneId || deleteField(),
+      day: d.day || deleteField(),
       note: d.note.trim() || deleteField(),
       ...(d.status !== task.status ? statusFields(task, d.status) : {}),
     }),
