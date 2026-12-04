@@ -1,9 +1,11 @@
 import { Outlet } from 'react-router-dom'
 import { QuickCapture } from './QuickCapture'
 import { Sidebar } from './Sidebar'
+import { useAutoArchive } from '../../hooks/useTasks'
 
 /** Sidebar + main content. Below 900px the sidebar stacks on top. */
 export function PageShell() {
+  useAutoArchive()
   return (
     <div className="mc-dots min-h-screen flex flex-col min-[900px]:flex-row">
       <Sidebar />

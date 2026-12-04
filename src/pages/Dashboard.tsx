@@ -1,16 +1,8 @@
 import { useState } from 'react'
-import { deleteField, doc, documentId, updateDoc, where } from 'firebase/firestore'
-import { SprintSnapshot } from '../components/dashboard/SprintSnapshot'
-import { useAuth } from '../hooks/useAuth'
-import { db } from '../lib/firebase'
-import { statusPatch } from '../lib/tickets'
-import { safeWrite } from '../lib/write'
-import { differenceInCalendarDays, parseISO } from 'date-fns'
+import { deleteField, documentId, where } from 'firebase/firestore'
 import { format } from 'date-fns'
-import { Big3 } from '../components/dashboard/Big3'
-import { LoadCheckCard } from '../components/dashboard/LoadCheckCard'
+import { Ongoing } from '../components/dashboard/Ongoing'
 import { Rituals, type RitualView } from '../components/dashboard/Rituals'
-import { RightNow } from '../components/dashboard/RightNow'
 import { UpNext } from '../components/dashboard/UpNext'
 import { WeekSnapshot } from '../components/dashboard/WeekSnapshot'
 import { DayStrip } from '../components/day/DayStrip'
@@ -21,12 +13,12 @@ import { useDay } from '../hooks/useDay'
 import { useNow } from '../hooks/useNow'
 import { useUserDoc } from '../hooks/useUserDoc'
 import { dayEndsAt, dayKey, formatDuration, formatTime, hourOrder, isoWeekRange, lastKeys, shiftKey } from '../lib/dates'
-import { freeHoursLeft, habitStreak, hoursSpent, loadCheck, missedYesterday, planBlocks, sprintDay, sprintPoints, type HabitDay } from '../lib/metrics'
+import { habitStreak, hoursSpent, missedYesterday, planBlocks, type HabitDay } from '../lib/metrics'
 import { SpentToday } from '../components/dashboard/SpentToday'
 import { useLabels } from '../hooks/useLabels'
 import { weeklyTargets } from '../lib/labels-core'
 import { appliesOn } from '../lib/rituals-core'
-import type { Big3Task, DayDoc, Expense, Ritual, Sprint, Ticket } from '../types'
+import type { DayDoc, Expense, Ritual } from '../types'
 
 const WEEK_CATS = ['college', 'placement', 'exploration', 'startup'] as const
 
@@ -37,8 +29,6 @@ export default function Dashboard() {
   const today = dayKey(now, start)
   const { day, loading, patch, setSlots } = useDay(today)
   const [editing, setEditing] = useState<{ kind: 'plan' | 'actual'; hour: number } | null>(null)
-  const [whatNowId, setWhatNowId] = useState<string | null>(null)
-
   const histFrom = shiftKey(today, -60)
   const { items: history } = useCollection<Partial<DayDoc>>(
     'days',
@@ -47,22 +37,7 @@ export default function Dashboard() {
   )
   const { items: allHabits } = useCollection<Omit<Ritual, 'id'>>('rituals')
   const { all: activityLabels } = useLabels('activity')
-  const { items: tickets } = useCollection<Omit<Ticket, 'id'>>('tickets')
-  const { items: sprints } = useCollection<Omit<Sprint, 'id'>>('sprints')
-  const { user } = useAuth()
   const { items: todayExpenses } = useCollection<Omit<Expense, 'id'>>('expenses', [where('date', '==', today)], today)
-
-  const activeSprint = sprints.find((s) => s.status === 'active')
-  const sprintTickets = activeSprint ? tickets.filter((t) => t.sprintId === activeSprint.id) : []
-  const sprintLen = activeSprint ? differenceInCalendarDays(parseISO(activeSprint.end), parseISO(activeSprint.start)) + 1 : settings.sprintLengthDays
-  const openTickets = tickets.filter((t) => t.status !== 'done')
-  /** Ticking a linked big-3 task moves its ticket too. */
-  const onBig3Toggled = (task: Big3Task, done: boolean) => {
-    const uid = user?.uid
-    if (!uid || !task.ticketId) return
-    const id = task.ticketId
-    void safeWrite(() => updateDoc(doc(db, 'users', uid, 'tickets', id), statusPatch(done ? 'done' : 'progress')))
-  }
 
   const byDate = new Map(history.map((d) => [d.id, d]))
   const getDay = (offset: number): HabitDay | undefined => byDate.get(shiftKey(today, -offset))
@@ -70,13 +45,7 @@ export default function Dashboard() {
   const order = hourOrder(start)
   const nowHour = now.getHours()
   const nowPos = order.indexOf(nowHour)
-  const blocks = planBlocks(day.plan, order)
-  const current = blocks.find((b) => b.hours.includes(nowHour))
-  const upcoming = blocks.filter((b) => order.indexOf(b.hours[0]) > nowPos).slice(0, 4)
-
-  const frog = day.big3.find((t) => !t.done)
-  const whatNow = day.big3.find((t) => t.id === whatNowId) ?? null
-  const load = loadCheck(day.big3, settings.realityFactor, freeHoursLeft(day.plan, order, nowHour, now.getMinutes()))
+  const upcoming = planBlocks(day.plan, order).filter((b) => order.indexOf(b.hours[0]) > nowPos).slice(0, 4)
 
   const habits = allHabits
     .filter((h) => !h.archived && appliesOn(h, today))
@@ -101,13 +70,6 @@ export default function Dashboard() {
   const left = dayEndsAt(today, start).getTime() - now.getTime()
   const resets = `${String(start).padStart(2, '0')}:00`
 
-  const setBig3 = (tasks: Big3Task[]) => void patch({ big3: tasks })
-  const toggleMvd = (i: number) => {
-    const next = [...day.mvdDone]
-    while (next.length < 3) next.push(false)
-    next[i] = !next[i]
-    void patch({ mvdDone: next })
-  }
   const toggleHabit = (habit: Ritual, done: boolean) =>
     void patch({ habits: { [habit.id]: done ? (day.mvd ? 'tiny' : 'full') : deleteField() } })
 
@@ -169,38 +131,11 @@ export default function Dashboard() {
 
           <div className="grid gap-[22px] items-start [grid-template-columns:repeat(auto-fit,minmax(min(330px,100%),1fr))]">
             <div className="flex flex-col gap-[22px]">
-              <RightNow
-                block={current}
-                nowHour={nowHour}
-                mvd={day.mvd}
-                whatNow={whatNow}
-                frog={frog}
-                onWhatNow={() => setWhatNowId(frog?.id ?? null)}
-                onPlanThisHour={() => setEditing({ kind: 'plan', hour: nowHour })}
-              />
-              <Big3
-                mvd={day.mvd}
-                tasks={day.big3}
-                mvdTasks={settings.mvdTasks}
-                mvdDone={day.mvdDone}
-                tickets={openTickets}
-                onToggled={onBig3Toggled}
-                onChange={setBig3}
-                onToggleMvd={toggleMvd}
-              />
+              <Ongoing today={today} />
             </div>
 
             <div className="flex flex-col gap-[22px]">
-              <SprintSnapshot
-                sprint={activeSprint}
-                day={activeSprint ? sprintDay(activeSprint.start, today, sprintLen) : 1}
-                length={sprintLen}
-                points={sprintPoints(sprintTickets)}
-                tickets={sprintTickets}
-                wipLimit={settings.wipLimit}
-              />
               <WeekSnapshot rows={weekRows} />
-              <LoadCheckCard mvd={day.mvd} load={load} realityFactor={settings.realityFactor} hasTasks={day.big3.length > 0} />
             </div>
 
             <div className="flex flex-col gap-[22px]">

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { advance, formatClock, idleTimer, pause, progressFor, remainingFor, reset, sessionHour, start } from './timer'
 
-const pomo = { focus: 25, short: 5, long: 15, longEvery: 4, dailyGoal: 8 }
+const pomo = { focus: 25, short: 5, long: 15, longEvery: 4, dailyGoal: 8, autoStartBreaks: false, sound: true, volume: 60, tabTitle: true }
 const MIN = 60000
 
 describe('timer', () => {

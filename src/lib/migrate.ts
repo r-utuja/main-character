@@ -13,7 +13,7 @@ const ALL_STEPS: MigrationStep[] = ['base', 'tasks', 'time', 'money']
  * A step is switched on in the same release that moves the app over to the new data,
  * so nothing written by an old screen in between gets left behind.
  */
-const READY_STEPS: MigrationStep[] = ['base']
+const READY_STEPS: MigrationStep[] = ['base', 'tasks']
 
 interface Write {
   path: [string, string]

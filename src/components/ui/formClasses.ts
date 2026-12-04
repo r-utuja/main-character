@@ -1,0 +1,5 @@
+export const fieldCls = 'min-h-[44px] w-full rounded-btn bg-surface-2 border-[1.5px] border-line-strong px-3 text-sm text-text'
+export const capsCls = 'font-mono text-[10.5px] tracking-[0.08em] text-muted'
+export const cardTitleCls = 'm-0 font-display text-[22px] font-extrabold tracking-[-0.02em]'
+export const pageTitleCls = 'm-0 font-display text-[60px] leading-[0.92] font-extrabold tracking-[-0.04em]'
+export const loadingCls = 'font-mono text-xs text-muted tracking-[0.08em]'

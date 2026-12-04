@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { doc, documentId, getDoc, setDoc, updateDoc, where } from 'firebase/firestore'
+import { doc, documentId, setDoc, updateDoc, where } from 'firebase/firestore'
 import { getISODay, parseISO } from 'date-fns'
 import { Bar } from '../components/ui/Bar'
 import { Button } from '../components/ui/Button'
@@ -10,15 +10,14 @@ import { useDay } from '../hooks/useDay'
 import { useNow } from '../hooks/useNow'
 import { useUserDoc } from '../hooks/useUserDoc'
 import { CAT_COLORS } from '../lib/defaults'
-import { dayKey, isoWeek, isoWeekRange, lastKeys, shiftKey } from '../lib/dates'
+import { dayKey, isoWeek, isoWeekRange, lastKeys } from '../lib/dates'
 import { db } from '../lib/firebase'
 import { formatINR, hoursSpent, planEqualsReality, sumAmounts } from '../lib/metrics'
 import { useLabels } from '../hooks/useLabels'
 import { weeklyTargets } from '../lib/labels-core'
 import { appliesOn } from '../lib/rituals-core'
-import { toast } from '../lib/toast'
 import { safeWrite } from '../lib/write'
-import type { Big3Task, DayDoc, Expense, Parked, Ritual, WeekDoc } from '../types'
+import type {  DayDoc, Expense, Parked, Ritual, WeekDoc } from '../types'
 
 const BUDGET_CATS = ['college', 'placement', 'exploration', 'startup'] as const
 
@@ -69,24 +68,7 @@ export default function Review() {
   const showWeekly = isWeekEnd || openEarly
 
   const openParked = parked.filter((p) => !p.cleared).sort((a, b) => a.createdAt - b.createdAt)
-  const unfinished = day.big3.filter((t) => !t.done)
 
-  const moveToTomorrow = (task: Big3Task) => {
-    if (!uid) return
-    void safeWrite(async () => {
-      const ref = doc(db, 'users', uid, 'days', shiftKey(today, 1))
-      const snap = await getDoc(ref)
-      const tomorrow = (snap.data() as Partial<DayDoc> | undefined)?.big3 ?? []
-      if (tomorrow.length >= 3) {
-        toast("tomorrow's big 3 is already full. drop one or keep it here.")
-        return
-      }
-      await setDoc(ref, { big3: [...tomorrow, { ...task, done: false }] }, { merge: true })
-      await patch({ big3: day.big3.filter((t) => t.id !== task.id) })
-      toast('moved to tomorrow. fresh start.')
-    })
-  }
-  const drop = (task: Big3Task) => void patch({ big3: day.big3.filter((t) => t.id !== task.id) })
   const clearParked = (id: string) => uid && void safeWrite(() => updateDoc(doc(db, 'users', uid, 'parked', id), { cleared: true }))
   const saveJournal = (field: 'win' | 'lesson' | 'tomorrow', v: string) => void patch({ journal: { [field]: v } })
   const saveWeek = (field: keyof WeekDoc, v: string) => uid && void safeWrite(() => setDoc(doc(db, 'users', uid, 'weeks', weekId), { [field]: v }, { merge: true }))
@@ -123,25 +105,6 @@ export default function Review() {
           </Card>
 
           <div className="flex flex-col gap-[22px]">
-            <Card className="flex flex-col gap-2">
-              <h2 className="m-0 font-display text-[22px] font-extrabold tracking-[-0.02em]">unfinished big 3</h2>
-              {unfinished.length === 0 ? (
-                <p className="m-0 text-sm text-muted">{day.big3.length === 0 ? 'no big 3 set today.' : 'all done. that is a clean sheet.'}</p>
-              ) : (
-                unfinished.map((t) => (
-                  <div key={t.id} className="flex flex-wrap items-center gap-2 border-t border-[#2E2A36] pt-2">
-                    <span className="flex-1 min-w-[140px] text-[15px] font-semibold">{t.title}</span>
-                    <Button className="min-h-[40px] px-3 text-[13px] shadow-none" onClick={() => moveToTomorrow(t)}>
-                      move to tomorrow
-                    </Button>
-                    <Button variant="ghost" className="min-h-[40px] px-3 text-[13px]" onClick={() => drop(t)}>
-                      drop
-                    </Button>
-                  </div>
-                ))
-              )}
-              <span className="text-xs text-muted">nothing here is overdue. it just moves.</span>
-            </Card>
 
             <Card className="flex flex-col gap-2">
               <h2 className="m-0 font-display text-[22px] font-extrabold tracking-[-0.02em]">parked thoughts</h2>

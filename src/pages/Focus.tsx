@@ -4,7 +4,9 @@ import { addDoc, collection, doc, updateDoc, where } from 'firebase/firestore'
 import { format } from 'date-fns'
 import { useAuth } from '../hooks/useAuth'
 import { useCollection } from '../hooks/useCollection'
-import { useDay } from '../hooks/useDay'
+import { useLabels } from '../hooks/useLabels'
+import { useTasks } from '../hooks/useTasks'
+import { byPriority } from '../lib/tasks-core'
 import { useNow } from '../hooks/useNow'
 import { useTimer } from '../hooks/useTimer'
 import { useUserDoc } from '../hooks/useUserDoc'
@@ -13,7 +15,9 @@ import { dayKey, formatTime } from '../lib/dates'
 import { db } from '../lib/firebase'
 import { formatClock, modeMs } from '../lib/timer'
 import { safeWrite } from '../lib/write'
-import type { Parked, Session, TimerMode } from '../types'
+import type { Parked, Session, TimerMode, WorkCat } from '../types'
+
+const asCat = (labelId: string | undefined): WorkCat => WORK_CATS.find((c) => c === labelId) ?? 'other'
 
 const MODES: { mode: TimerMode; label: (m: number) => string }[] = [
   { mode: 'focus', label: (m) => `focus · ${m}` },
@@ -28,7 +32,10 @@ export default function Focus() {
   const { timer, running, toggle, doReset, skip, setMode, setTask, setCat } = useTimer()
   const now = useNow(running ? 1000 : 60000)
   const today = dayKey(now, settings.dayStartHour)
-  const { day } = useDay(today)
+  const { tasks } = useTasks()
+  const priorities = useLabels('priority')
+  const open = tasks.filter((t) => !t.archived && (t.status === 'ongoing' || t.status === 'todo'))
+  const pickable = [...byPriority(open.filter((t) => t.status === 'ongoing'), priorities.all), ...byPriority(open.filter((t) => t.status === 'todo'), priorities.all)]
   const { items: sessions } = useCollection<Session>('sessions', [where('date', '==', today)], today)
   const { items: parked } = useCollection<Parked>('parked')
   const [params] = useSearchParams()
@@ -36,10 +43,10 @@ export default function Focus() {
 
   // /focus?task=<id> preselects that task
   const wantedId = params.get('task')
-  const wanted = wantedId ? day.big3.find((t) => t.id === wantedId) : undefined
+  const wanted = wantedId ? tasks.find((t) => t.id === wantedId) : undefined
   useEffect(() => {
     if (wanted && timer.taskId !== wanted.id && !running) {
-      setTask({ id: wanted.id, title: wanted.title, cat: wanted.cat, ticketId: wanted.ticketId })
+      setTask({ id: wanted.id, title: wanted.title, cat: asCat(wanted.labelId) })
     }
     // run once the wanted task is known
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -174,28 +181,26 @@ export default function Focus() {
 
           <div className="flex flex-col gap-2.5">
             <span className="font-mono text-[11px] tracking-[0.08em] text-muted">WORKING ON</span>
-            {day.big3.length === 0 ? (
+            {pickable.length === 0 ? (
               <p className="m-0 text-sm text-muted">
-                no big 3 yet. add them on the <Link to="/">dashboard</Link>, or just start and log it under a category below.
+                no to-dos yet. add some on the <Link to="/board">board</Link>, or just start.
               </p>
             ) : (
-              <div className="grid gap-2.5 [grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr))]">
-                {day.big3.map((t) => {
+              <div className="grid gap-2.5 max-h-[260px] overflow-y-auto [grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr))]">
+                {pickable.map((t) => {
                   const on = timer.taskId === t.id
                   return (
                     <button
                       key={t.id}
                       type="button"
                       aria-pressed={on}
-                      onClick={() => setTask({ id: t.id, title: t.title, cat: t.cat, ticketId: t.ticketId })}
+                      onClick={() => setTask({ id: t.id, title: t.title, cat: asCat(t.labelId) })}
                       className={`min-h-[72px] text-left flex flex-col items-start justify-between gap-2 px-3.5 py-3 rounded-[14px] text-text ${
                         on ? 'bg-surface-2 border-2 border-lime' : 'bg-[#17151C] border-[1.5px] border-line'
                       }`}
                     >
-                      <span className={`text-[14.5px] font-bold ${t.done ? 'line-through text-muted' : ''}`}>{t.title}</span>
-                      <span className="text-[11px] font-bold text-ink px-2 py-[3px] rounded-full" style={{ background: CAT_COLORS[t.cat] }}>
-                        {t.cat}
-                      </span>
+                      <span className="text-[14.5px] font-bold">{t.title}</span>
+                      <span className="font-mono text-[11px] text-muted">{t.status === 'ongoing' ? 'ongoing' : 'to do'}</span>
                     </button>
                   )
                 })}

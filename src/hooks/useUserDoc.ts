@@ -27,5 +27,13 @@ export function useUserDoc(): { settings: UserDoc; loading: boolean } {
   }, [user])
 
   const base = defaultUserDoc(user?.displayName?.split(' ')[0]?.toLowerCase() ?? 'friend', user?.email ?? '')
-  return { settings: { ...base, ...stored }, loading }
+  const settings: UserDoc = {
+    ...base,
+    ...stored,
+    pomodoro: { ...base.pomodoro, ...stored?.pomodoro },
+    appearance: { ...base.appearance, ...stored?.appearance },
+    // v1 kept the tiny wins under mvdTasks
+    mvdTodos: stored?.mvdTodos ?? stored?.mvdTasks ?? base.mvdTodos,
+  }
+  return { settings, loading }
 }

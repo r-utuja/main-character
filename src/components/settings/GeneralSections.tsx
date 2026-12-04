@@ -3,7 +3,6 @@ import { useAuth } from '../../hooks/useAuth'
 import { useUserDoc } from '../../hooks/useUserDoc'
 import { db } from '../../lib/firebase'
 import { safeWrite } from '../../lib/write'
-import type { PomodoroSettings } from '../../types'
 import { NumberField, SettingCard, TextField } from './fields'
 import { inputCls } from './inputCls'
 
@@ -77,7 +76,7 @@ export function DaySection() {
   )
 }
 
-const POMODORO: { key: keyof PomodoroSettings; title: string; min: number; max: number }[] = [
+const POMODORO: { key: 'focus' | 'short' | 'long' | 'longEvery' | 'dailyGoal'; title: string; min: number; max: number }[] = [
   { key: 'focus', title: 'focus length (min)', min: 1, max: 180 },
   { key: 'short', title: 'short break (min)', min: 1, max: 60 },
   { key: 'long', title: 'long break (min)', min: 1, max: 90 },
@@ -100,8 +99,8 @@ export function BoardSection() {
   const { settings } = useSettings()
   return (
     <>
-      <NumberSetting title="sprint length (days)" hint="applies to the next sprint you start." field="sprintLengthDays" value={settings.sprintLengthDays} min={1} max={60} />
-      <NumberSetting title="WIP limit" hint="max tickets in progress." field="wipLimit" value={settings.wipLimit} min={1} max={10} />
+      <NumberSetting title="done stays visible (hours)" hint="after this, a done to-do leaves the board. it is kept for reviews." field="doneVisibleHours" value={settings.doneVisibleHours} min={1} max={720} />
+      <NumberSetting title="ongoing limit" hint="how many to-dos can be ongoing at once. 0 = no limit." field="ongoingLimit" value={settings.ongoingLimit} min={0} max={50} />
     </>
   )
 }

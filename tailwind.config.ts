@@ -21,6 +21,7 @@ export default {
         exploration: '#FF8FB8',
         startup: '#FFA36C',
         other: '#8F87A0',
+        passed: '#D99A77',
         sleep: '#2A2631',
       },
       fontFamily: {

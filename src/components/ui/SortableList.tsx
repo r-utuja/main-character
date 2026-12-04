@@ -2,8 +2,10 @@ import type { ReactNode } from 'react'
 import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useDraggable, useDroppable, useSensor, useSensors } from '@dnd-kit/core'
 import { moveId } from '../../lib/labels-core'
 
-interface Props<T extends { id: string; name: string }> {
+interface Props<T extends { id: string }> {
   items: T[]
+  /** used for the drag handle's accessible name */
+  nameOf: (item: T) => string
   onReorder: (ids: string[]) => void
   render: (item: T) => ReactNode
 }
@@ -38,7 +40,7 @@ function Row({ id, name, children }: { id: string; name: string; children: React
 }
 
 /** A vertical list you can drag to reorder. */
-export function SortableList<T extends { id: string; name: string }>({ items, onReorder, render }: Props<T>) {
+export function SortableList<T extends { id: string }>({ items, nameOf, onReorder, render }: Props<T>) {
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }), useSensor(KeyboardSensor))
   const ids = items.map((i) => i.id)
   return (
@@ -51,7 +53,7 @@ export function SortableList<T extends { id: string; name: string }>({ items, on
     >
       <ul className="list-none m-0 p-0 flex flex-col">
         {items.map((item) => (
-          <Row key={item.id} id={item.id} name={item.name}>
+          <Row key={item.id} id={item.id} name={nameOf(item)}>
             {render(item)}
           </Row>
         ))}

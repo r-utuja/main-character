@@ -66,6 +66,7 @@ export function LabelsSection() {
               <SortableList
                 key={kind}
                 items={active}
+                nameOf={(l) => l.name}
                 onReorder={(ids) => {
                   if (!uid) return
                   saveOrder(uid, 'labels', [...ids, ...archived.map((l) => l.id)])

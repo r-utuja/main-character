@@ -53,3 +53,11 @@ Where the spec was ambiguous, the simplest option matching the mockups was chose
 - **Settings sections** appear as their features exist. Sprint, WIP and reality factor settings stay until those features are removed; profile, appearance, review and shortcuts arrive in phase H.
 - **"try the picker"** card under settings → labels is temporary, so the picker can be checked before to-dos use it. Remove in phase H.
 - **Old screens still use fixed categories** (and their colours) until phases B to F switch them to labels.
+
+## v2, phase B: to-dos, list and board
+
+- The list shows every to-do on the board (open ones with their column as a tag, fresh done ones at the bottom). Dragging reorders inside one priority group.
+- The default priority is "medium" if it still exists, otherwise the middle of your own list.
+- Done to-dos are archived by the app while it is open; the board also hides stale ones on its own, so nothing lingers.
+- The ongoing limit is a new setting (`ongoingLimit`, 0 = none). The old `wipLimit` is ignored, because v2 has no limit by default.
+- Old tickets keep subtasks and blocked reasons as the to-do's note.

@@ -15,6 +15,36 @@ export interface PomodoroSettings {
   long: number
   longEvery: number
   dailyGoal: number
+  autoStartBreaks: boolean
+  sound: boolean
+  /** 0 to 100 */
+  volume: number
+  tabTitle: boolean
+}
+
+export interface Appearance {
+  accent: string
+  dotGrid: boolean
+  reduceMotion: boolean
+  compact: boolean
+}
+
+export type Horizon = 'day' | 'week' | 'month'
+
+export interface Plan {
+  id: string
+  title: string
+  horizon: Horizon
+  /** "2026-12-04" | "2026-W49" | "2026-12" */
+  period: string
+  deadline: string
+  labelId?: string
+  note?: string
+  done: boolean
+  doneAt?: number
+  /** "drop" hides a plan without deleting it */
+  dropped?: boolean
+  createdAt: number
 }
 
 export interface ActiveTimer {
@@ -42,6 +72,20 @@ export interface UserDoc {
   wipLimit: number
   ticketCounters: Record<'COL' | 'PLC' | 'EXP' | 'STR' | 'OTH', number>
   activeTimer?: ActiveTimer | null
+  /** 0 = Sunday, 1 = Monday */
+  weekStartsOn: 0 | 1
+  avatarColor: string
+  pomodoroCountResetAt?: number
+  doneVisibleHours: number
+  /** 0 = no limit */
+  ongoingLimit: number
+  currency: string
+  mvdTodos: string[]
+  /** null = every ritual shows on a minimum viable day */
+  mvdRitualIds: string[] | null
+  promptDeck: string[] | null
+  dayWrapped: boolean
+  appearance: Appearance
   /** 2 once every v2 migration step has run. */
   schemaVersion?: number
   migrated?: Partial<Record<MigrationStep, boolean>>

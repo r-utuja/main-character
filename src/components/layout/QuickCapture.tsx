@@ -1,20 +1,20 @@
 import { useEffect, useState } from 'react'
-import { addDoc, collection, doc, getDoc, setDoc } from 'firebase/firestore'
+import { addDoc, collection } from 'firebase/firestore'
 import { Modal } from '../ui/Modal'
 import { useAuth } from '../../hooks/useAuth'
 import { useUserDoc } from '../../hooks/useUserDoc'
 import { dayKey } from '../../lib/dates'
 import { db } from '../../lib/firebase'
-import { createTicket } from '../../lib/tickets'
+import { addTask } from '../../lib/tasks'
+import { defaultPriorityId } from '../../lib/tasks-core'
+import { useLabels } from '../../hooks/useLabels'
 import { toast } from '../../lib/toast'
 import { safeWrite } from '../../lib/write'
-import type { DayDoc } from '../../types'
 
-type Kind = 'ticket' | 'task' | 'expense' | 'thought'
+type Kind = 'todo' | 'expense' | 'thought'
 
 const TABS: { kind: Kind; label: string; hint: string }[] = [
-  { kind: 'ticket', label: 'ticket', hint: 'goes to the backlog' },
-  { kind: 'task', label: 'task', hint: 'goes to today’s big 3 if a slot is free' },
+  { kind: 'todo', label: 'to-do', hint: 'lands in to do' },
   { kind: 'expense', label: 'expense', hint: 'start with the amount, like 120 chai' },
   { kind: 'thought', label: 'thought', hint: 'parks it for the daily review' },
 ]
@@ -24,7 +24,8 @@ export function QuickCapture() {
   const { user } = useAuth()
   const { settings } = useUserDoc()
   const [open, setOpen] = useState(false)
-  const [kind, setKind] = useState<Kind>('ticket')
+  const [kind, setKind] = useState<Kind>('todo')
+  const priorities = useLabels('priority')
   const [text, setText] = useState('')
 
   useEffect(() => {
@@ -54,25 +55,11 @@ export function QuickCapture() {
     if (!value || !uid) return
     const today = dayKey(new Date(), settings.dayStartHour)
 
-    if (kind === 'ticket') {
-      const ok = await safeWrite(() =>
-        createTicket(uid, { title: value, cat: 'other', points: 2, priority: 'med', status: 'todo', blocked: false, blockedReason: '', subtasks: [] }),
-      )
-      if (ok) toast('ticket added to the backlog.')
-      else return
-    } else if (kind === 'task') {
-      const ref = doc(db, 'users', uid, 'days', today)
-      const ok = await safeWrite(async () => {
-        const snap = await getDoc(ref)
-        const big3 = (snap.data() as Partial<DayDoc> | undefined)?.big3 ?? []
-        if (big3.length >= 3) {
-          toast('today’s big 3 is full. finish or drop one first.')
-          throw new Error('big3 full')
-        }
-        await setDoc(ref, { big3: [...big3, { id: crypto.randomUUID(), title: value, cat: 'other', estMin: 30, done: false }] }, { merge: true })
-      }, 'today’s big 3 is full. finish or drop one first.')
+    if (kind === 'todo') {
+      // a timestamp as order puts new captures at the end of their group
+      const ok = await addTask(uid, { title: value, order: Date.now(), priorityId: defaultPriorityId(priorities.active) })
       if (!ok) return
-      toast('added to today’s big 3.')
+      toast('added to your list.')
     } else if (kind === 'expense') {
       const m = value.match(/^₹?\s*(\d[\d,]*)\s*(.*)$/)
       if (!m) {

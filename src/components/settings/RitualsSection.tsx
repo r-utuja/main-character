@@ -39,6 +39,7 @@ export function RitualsSection() {
             {!loading && active.length === 0 && <p className="m-0 text-sm text-muted">no rituals yet. add one below.</p>}
             <SortableList
               items={active}
+              nameOf={(r) => r.name}
               onReorder={(ids) => {
                 if (!uid) return
                 saveOrder(uid, 'rituals', [...ids, ...archived.map((r) => r.id)])
