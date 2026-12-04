@@ -1,4 +1,4 @@
-import { useState } from 'react'
+
 import { deleteField, documentId, where } from 'firebase/firestore'
 import { format } from 'date-fns'
 import { TopThree } from '../components/dashboard/TopThree'
@@ -6,17 +6,19 @@ import { Rituals, type RitualView } from '../components/dashboard/Rituals'
 import { SpentToday } from '../components/dashboard/SpentToday'
 import { TinyTodos } from '../components/dashboard/TinyTodos'
 import { WeekSnapshot } from '../components/dashboard/WeekSnapshot'
-import { DayStrip } from '../components/day/DayStrip'
-import { SlotEditor } from '../components/day/SlotEditor'
+import { Legend } from '../components/day/Legend'
+import { Timeline } from '../components/timeline/Timeline'
 import { Segmented } from '../components/ui/Segmented'
 import { loadingCls, pageTitleCls } from '../components/ui/formClasses'
 import { useCollection } from '../hooks/useCollection'
 import { useDay } from '../hooks/useDay'
+import { useEntries } from '../hooks/useEntries'
 import { useNow } from '../hooks/useNow'
 import { useUserDoc } from '../hooks/useUserDoc'
-import { dayEndsAt, dayKey, formatDuration, formatTime, hourLabel, lastKeys, shiftKey, weekRange } from '../lib/dates'
+import { dayEndsAt, dayKey, formatDuration, formatTime, hourLabel, shiftKey, weekRange } from '../lib/dates'
 import { habitStreak, missedYesterday, sumAmounts, type HabitDay } from '../lib/metrics'
 import { appliesOn } from '../lib/rituals-core'
+import { minutesByLabel, toHours } from '../lib/timeline'
 import type { DayDoc, Expense, Ritual } from '../types'
 
 export default function Dashboard() {
@@ -24,8 +26,10 @@ export default function Dashboard() {
   const now = useNow()
   const start = settings.dayStartHour
   const today = dayKey(now, start)
-  const { day, loading, patch, setSlots } = useDay(today)
-  const [editing, setEditing] = useState<number | null>(null)
+  const { day, loading, patch } = useDay(today)
+  const week = weekRange(today, settings.weekStartsOn)
+  const yesterday = shiftKey(today, -1)
+  const { entries } = useEntries(week.start < yesterday ? week.start : yesterday, shiftKey(today, 1))
 
   const histFrom = shiftKey(today, -60)
   const { items: history } = useCollection<Partial<DayDoc>>(
@@ -53,14 +57,20 @@ export default function Dashboard() {
       }
     })
 
-  const week = weekRange(today, settings.weekStartsOn)
-  const weekDays = lastKeys(today, 7)
-    .filter((k) => k >= week.start)
-    .map((k) => byDate.get(k) ?? {})
+  const weekMinutes = minutesByLabel(entries.filter((e) => e.date >= week.start && e.date <= today), start)
+  const weekHours = Object.fromEntries(Object.entries(weekMinutes).map(([id, m]) => [id, toHours(m)]))
 
   const toggleRitual = (ritual: Ritual, done: boolean) => void patch({ habits: { [ritual.id]: done ? (day.mvd ? 'tiny' : 'full') : deleteField() } })
   const ritualsCard = <Rituals mvd={day.mvd} rituals={rituals} onToggle={toggleRitual} />
-  const strip = <DayStrip day={day} dayStartHour={start} now={now} onCellClick={setEditing} />
+  const strip = (
+    <section className="bg-surface border-[1.5px] border-line rounded-card px-5 py-[18px] flex flex-col gap-2.5">
+      <div className="flex flex-wrap justify-between items-center gap-2.5">
+        <h2 className="m-0 font-display text-[20px] font-extrabold tracking-[-0.02em]">tracked hours</h2>
+        <Legend />
+      </div>
+      <Timeline dates={[today]} entries={entries} today={today} now={now} dayStartHour={start} />
+    </section>
+  )
 
   return (
     <>
@@ -121,7 +131,7 @@ export default function Dashboard() {
           <div className="flex flex-wrap gap-[22px] items-start">
             <div className="flex-[3_1_440px] min-w-0 flex flex-col gap-[22px]">
               <TopThree today={today} />
-              <WeekSnapshot days={weekDays} />
+              <WeekSnapshot spent={weekHours} />
             </div>
             <div className="flex-[2_1_320px] min-w-0 flex flex-col gap-[22px]">
               {ritualsCard}
@@ -129,16 +139,6 @@ export default function Dashboard() {
             </div>
           </div>
         </>
-      )}
-
-      {editing !== null && (
-        <SlotEditor
-          hour={editing}
-          current={day.actual[String(editing)]}
-          dayStartHour={start}
-          onSave={(entries) => void setSlots(entries)}
-          onClose={() => setEditing(null)}
-        />
       )}
     </>
   )

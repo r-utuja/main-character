@@ -6,7 +6,7 @@ import type { Task, TaskStatus } from '../types'
 
 const taskRef = (uid: string, id: string) => doc(db, 'users', uid, 'tasks', id)
 
-export function addTask(uid: string, data: Pick<Task, 'title' | 'order'> & Partial<Pick<Task, 'labelId' | 'priorityId' | 'planId' | 'deadline' | 'note'>>) {
+export function addTask(uid: string, data: Pick<Task, 'title' | 'order'> & Partial<Pick<Task, 'labelId' | 'priorityId' | 'planId' | 'deadline' | 'note' | 'goalId' | 'milestoneId' | 'day'>>) {
   const task: Omit<Task, 'id'> = { status: 'todo', createdAt: Date.now(), archived: false, ...data }
   return safeWrite(() => setDoc(doc(collection(db, 'users', uid, 'tasks')), task))
 }

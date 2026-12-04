@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
-import { deleteField, doc, onSnapshot, setDoc } from 'firebase/firestore'
+import { doc, onSnapshot, setDoc } from 'firebase/firestore'
 import { db } from '../lib/firebase'
 import { safeWrite } from '../lib/write'
-import type { DayDoc, Slot } from '../types'
+import type { DayDoc } from '../types'
 import { useAuth } from './useAuth'
 
 export function emptyDay(): DayDoc {
@@ -39,9 +39,7 @@ export function useDay(date: string) {
     return writeDay(uid, date, data)
   }
 
-  const setSlots = (entries: Record<string, Slot | null>) => (uid ? writeSlots(uid, date, entries) : Promise.resolve(false))
-
-  return { day, loading, patch, setSlots }
+  return { day, loading, patch }
 }
 
 /** Write to any day without a live listener. */
@@ -49,9 +47,4 @@ export function writeDay(uid: string, date: string, data: Record<string, unknown
   return safeWrite(() => setDoc(doc(db, 'users', uid, 'days', date), data, { merge: true }))
 }
 
-/** Set (or with null, clear) tracked hours. Keys are clock hours. Each slot is replaced whole, so old fields don't linger. */
-export function writeSlots(uid: string, date: string, entries: Record<string, Slot | null>) {
-  const actual = Object.fromEntries(Object.entries(entries).map(([hour, slot]) => [hour, slot ?? deleteField()]))
-  const mergeFields = Object.keys(entries).map((hour) => `actual.${hour}`)
-  return safeWrite(() => setDoc(doc(db, 'users', uid, 'days', date), { actual }, { mergeFields }))
-}
+

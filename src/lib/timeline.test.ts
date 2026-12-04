@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { minutesSinceDayStart, timeFromMinutes } from './dates'
-import { dragRange, entryRange, fitRange, freeGaps, leakHour, mergeSlots, minutesByLabel, pieTotals, placeBlock, snap, snapDown, splitRange, toHours } from './timeline'
+import { dragRange, entryRange, fitRange, freeGaps, leakHour, mergeSlots, minutesByLabel, pieTotals, placeBlock, sessionPieces, snap, snapDown, splitRange, toHours } from './timeline'
 
 const e = (id: string, date: string, start: string, end: string, labelId: string | null = 'a') => ({ id, date, start, end, labelId })
 
@@ -110,5 +110,17 @@ describe('slot merging', () => {
       ['03:00', '04:00'],
     ])
     expect(mergeSlots('d', {}, 0)).toEqual([])
+  })
+})
+
+describe('pomodoro blocks', () => {
+  it('trims around what is there and skips a day with no room', () => {
+    const taken = [e('x', '2026-12-05', '00:00', '00:30')]
+    expect(sessionPieces('2026-12-05', { start: 15, end: 60 }, taken, 0)).toEqual([{ date: '2026-12-05', start: 30, end: 60 }])
+    expect(sessionPieces('2026-12-05', { start: 0, end: 25 }, taken, 0)).toEqual([])
+    expect(sessionPieces('2026-12-05', { start: 1430, end: 1455 }, [], 0)).toEqual([
+      { date: '2026-12-05', start: 1430, end: 1440 },
+      { date: '2026-12-06', start: 0, end: 15 },
+    ])
   })
 })

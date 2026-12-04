@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { advance, formatClock, idleTimer, pause, progressFor, remainingFor, reset, sessionHour, start } from './timer'
+import { advance, formatClock, idleTimer, pause, progressFor, remainingFor, reset, blockStart, start } from './timer'
 
 const pomo = { focus: 25, short: 5, long: 15, longEvery: 4, dailyGoal: 8, autoStartBreaks: false, sound: true, volume: 60, tabTitle: true }
 const MIN = 60000
@@ -53,11 +53,10 @@ describe('advance', () => {
 })
 
 describe('helpers', () => {
-  it('sessionHour is the hour of the midpoint', () => {
-    const start = new Date(2026, 10, 24, 10, 50).getTime()
-    expect(sessionHour(start, start + 25 * MIN)).toBe(11)
-    const s2 = new Date(2026, 10, 24, 10, 5).getTime()
-    expect(sessionHour(s2, s2 + 25 * MIN)).toBe(10)
+  it('a session block starts when the run really started, unless pauses stretch it', () => {
+    expect(blockStart(1000, 30 * MIN, 25 * MIN)).toBe(1000)
+    expect(blockStart(1000, 90 * MIN, 25 * MIN)).toBe(65 * MIN)
+    expect(blockStart(undefined, 30 * MIN, 25 * MIN)).toBe(5 * MIN)
   })
   it('formats MM:SS', () => {
     expect(formatClock(25 * MIN)).toBe('25:00')

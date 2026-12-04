@@ -122,3 +122,13 @@ Where the spec was ambiguous, the simplest option matching the mockups was chose
 
 - Sort: priority rank, then deadline (none last), then oldest first. Board columns and the top 3 use the same sort.
 - The trash button shows on hover or keyboard focus and confirms in a small popover.
+
+## v3, phase C: timeline
+
+- Today is the top row; rows go back in time downwards. Arrows page a week.
+- Dragging on empty space opens the popover prefilled with the drawn, trimmed range. A plain click prefills 30 minutes from the clicked quarter hour.
+- Each row has a "+" button so a block can be added with the keyboard.
+- A typed "to" earlier than "from" runs into the next day. Blocks dragged past a day edge are split; if any part has no room, nothing is saved.
+- Donut and stickers follow the today / last 7 days switch (when paged back: that window's last day, or its 7 days). Peak focus hours uses 14 days of sessions.
+- A pomodoro block runs from the real start to the real end. If pauses would add more than 15 minutes, it is the worked minutes ending at the end. No room means no block; the session still counts.
+- A session without a label stays unlabelled.

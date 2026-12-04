@@ -7,7 +7,9 @@ import { useLabels } from '../../hooks/useLabels'
 import { useTasks } from '../../hooks/useTasks'
 import { useUserDoc } from '../../hooks/useUserDoc'
 import { db } from '../../lib/firebase'
-import { countedSessions, formatINR, hoursByLabel, sumAmounts, totalHours } from '../../lib/metrics'
+import { countedSessions, formatINR, sumAmounts } from '../../lib/metrics'
+import { minutesByLabel, pieTotals, toHours } from '../../lib/timeline'
+import { useEntries } from '../../hooks/useEntries'
 import { MOODS, pickPrompts, SEED_PROMPTS, winsFor, withAnswer, type Answer } from '../../lib/review-core'
 import { appliesOn } from '../../lib/rituals-core'
 import { safeWrite } from '../../lib/write'
@@ -56,6 +58,8 @@ export function Today({ today }: { today: string }) {
   const deck = settings.promptDeck ?? SEED_PROMPTS
   const [drawn, setDrawn] = useState<string[] | null>(null)
 
+  const { entries } = useEntries(today, today)
+
   if (loading) return <p className={loadingCls}>LOADING…</p>
 
   const answers: Answer[] = day.prompts ?? []
@@ -65,18 +69,16 @@ export function Today({ today }: { today: string }) {
   // keep the drawn cards stable while typing; shuffle draws new ones
   const questions = drawn ?? pickPrompts(deck, 3, seeded(today))
 
-  const byLabel = hoursByLabel([day])
-  const hourLines = Object.entries(byLabel)
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 4)
-    .map(([id, h]) => `${byId.get(id)?.name ?? 'no label'} · ${h}h`)
+  const slices = pieTotals(minutesByLabel(entries, settings.dayStartHour))
+  const tracked = slices.reduce((s, x) => s + x.minutes, 0)
+  const hourLines = slices.slice(0, 4).map((x) => `${byId.get(x.labelId)?.name ?? 'no label'} · ${toHours(x.minutes)}h`)
   const counted = countedSessions(sessions)
   const wins = winsFor(today, tasks, day.wins, settings.dayStartHour)
   const doneToday = wins.filter((w) => w.id.startsWith('task:'))
   const kept = rituals.filter((r) => !r.archived && appliesOn(r, today) && day.habits[r.id])
 
   const wrapped: Omit<WrappedCard, 'extra'>[] = [
-    { title: 'your hours', big: `${totalHours(byLabel)}h tracked`, sub: hourLines.join('\n') || 'the day is still unwritten.', bg: '#B8A6FF' },
+    { title: 'your hours', big: `${toHours(tracked)}h tracked`, sub: hourLines.join('\n') || 'the day is still unwritten.', bg: '#B8A6FF' },
     { title: 'focus', big: `${counted.length} pomodoro${counted.length === 1 ? '' : 's'}`, sub: `${counted.reduce((s, x) => s + x.minutes, 0)} minutes locked in`, bg: '#86CBFF' },
     { title: 'to-dos', big: `${doneToday.length} done`, sub: doneToday.slice(0, 4).map((w) => w.text).join('\n') || 'resting counts too.', bg: '#CDF56A' },
     { title: 'rituals', big: `${kept.length} kept`, sub: kept.map((r) => r.name).join(' · ') || 'tomorrow is right there.', bg: '#FF8FB8' },

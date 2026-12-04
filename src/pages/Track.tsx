@@ -1,109 +1,85 @@
 import { useState } from 'react'
-import { documentId, where } from 'firebase/firestore'
+import { where } from 'firebase/firestore'
 import { differenceInCalendarDays, format, parseISO } from 'date-fns'
 import { Legend } from '../components/day/Legend'
-import { SlotEditor } from '../components/day/SlotEditor'
+import { Donut } from '../components/timeline/Donut'
+import { Timeline } from '../components/timeline/Timeline'
 import { PatternCard } from '../components/track/PatternCard'
 import { Segmented } from '../components/ui/Segmented'
 import { StatSticker } from '../components/ui/StatSticker'
 import { loadingCls, pageTitleCls } from '../components/ui/formClasses'
-import { useAuth } from '../hooks/useAuth'
 import { useCollection } from '../hooks/useCollection'
-import { writeSlots } from '../hooks/useDay'
+import { useEntries } from '../hooks/useEntries'
 import { useLabels } from '../hooks/useLabels'
 import { useNow } from '../hooks/useNow'
 import { useUserDoc } from '../hooks/useUserDoc'
-import { dayKey, hourLabel, hourOrder, lastKeys, shiftKey, shortDayLabel, weekRange } from '../lib/dates'
-import { behindTarget, hoursByLabel, hoursOf, peakWindowStart, repeatedLeak, totalHours } from '../lib/metrics'
-import { slotLook, slotName } from '../lib/slots'
-import type { DayDoc, DayRow, Session } from '../types'
+import { dayKey, hourLabel, lastKeys, shiftKey, shortDayLabel, weekRange } from '../lib/dates'
+import { behindTarget, peakWindowStart } from '../lib/metrics'
+import { leakHour, minutesByLabel, pieTotals, toHours } from '../lib/timeline'
+import type { Session } from '../types'
 
-type Range = 'day' | 'week'
+type Scope = 'day' | 'week'
 
 export default function Track() {
-  const { user } = useAuth()
   const { settings } = useUserDoc()
   const now = useNow()
   const start = settings.dayStartHour
   const today = dayKey(now, start)
-  const nowHour = now.getHours()
   const { all, byId } = useLabels('activity')
 
-  const [range, setRange] = useState<Range>('day')
+  const [scope, setScope] = useState<Scope>('day')
   const [endKey, setEndKey] = useState<string | null>(null)
-  const [editing, setEditing] = useState<{ date: string; hour: number } | null>(null)
-
   const end = endKey && endKey <= today ? endKey : today
-  const viewKeys = range === 'day' ? [end] : lastKeys(end, 7)
-  const fetchFrom = [shiftKey(today, -13), shiftKey(end, -6)].sort()[0]
-  const { items, loading } = useCollection<Partial<DayDoc>>('days', [where(documentId(), '>=', fetchFrom), where(documentId(), '<=', today)], fetchFrom + today)
-  const { items: sessions } = useCollection<Session>('sessions', [where('date', '>=', fetchFrom)], fetchFrom)
+  // today sits on top
+  const rows = lastKeys(end, 7).reverse()
+  const first = rows[rows.length - 1]
 
-  const byDate = new Map<string, DayRow>(items.map((d) => [d.id, d]))
-  const dayOf = (key: string): DayRow => byDate.get(key) ?? { id: key }
+  // one day either side, so blocks that cross midnight see their neighbours
+  const shown = useEntries(shiftKey(first, -1), shiftKey(end, 1))
+  const recent = useEntries(shiftKey(today, -6), today)
+  const peakFrom = shiftKey(today, -13)
+  const { items: sessions } = useCollection<Session>('sessions', [where('date', '>=', peakFrom)], peakFrom)
 
-  const byLabel = hoursByLabel(viewKeys.map(dayOf))
+  const known = new Set(all.map((l) => l.id))
+  const keys = scope === 'day' ? [end] : rows
+  const slices = pieTotals(minutesByLabel(shown.entries.filter((e) => keys.includes(e.date)), start, known))
+  const total = slices.reduce((s, x) => s + x.minutes, 0)
   const leakIds = new Set(all.filter((l) => l.isLeak).map((l) => l.id))
-  const top = all
-    .filter((l) => !l.isLeak && (byLabel[l.id] ?? 0) > 0)
-    .sort((a, b) => byLabel[b.id] - byLabel[a.id])
-    .slice(0, 2)
-  const recent = lastKeys(today, 14)
-  const peak = peakWindowStart(sessions.filter((s) => recent.includes(s.date)))
+  const leaked = slices.filter((s) => leakIds.has(s.labelId)).reduce((s, x) => s + x.minutes, 0)
+  const top = slices.find((s) => s.labelId && !leakIds.has(s.labelId))
+  const topLabel = top ? byId.get(top.labelId) : undefined
+  const peak = peakWindowStart(sessions)
 
   const week = weekRange(today, settings.weekStartsOn)
-  const weekSpent = hoursByLabel(lastKeys(today, 7).filter((k) => k >= week.start).map(dayOf))
+  const weekMinutes = minutesByLabel(recent.entries.filter((e) => e.date >= week.start), start)
+  const spent = Object.fromEntries(Object.entries(weekMinutes).map(([id, m]) => [id, m / 60]))
   const daysLeft = differenceInCalendarDays(parseISO(week.end), parseISO(today))
   const targets = all.filter((l) => !l.isLeak).map((l) => ({ labelId: l.id, hours: l.weeklyTargetHours ?? 0 }))
 
-  const order = hourOrder(start)
-  const step = range === 'day' ? 1 : 7
-  const rangeLabel =
-    range === 'day'
-      ? `${shortDayLabel(end)} ${format(parseISO(end), 'MMM yyyy').toUpperCase()}`
-      : `7 DAYS · ${format(parseISO(viewKeys[0]), 'd MMM').toUpperCase()} – ${format(parseISO(end), 'd MMM').toUpperCase()}`
-  const outline = { outline: '2px solid rgb(var(--accent))', outlineOffset: 1 }
   const arrow = 'w-11 h-11 bg-transparent border-0 text-text text-xl disabled:opacity-30'
-
-  const cell = (key: string, h: number, className: string, text: boolean) => {
-    const slot = dayOf(key).actual?.[String(h)]
-    const look = slotLook(slot, byId)
-    const name = slotName(slot, byId)
-    const filled = look.style.background !== undefined
-    return (
-      <button
-        key={h}
-        type="button"
-        aria-label={`${key} ${hourLabel(h)}:00 ${name}`}
-        title={slot?.label || name}
-        onClick={() => setEditing({ date: key, hour: h })}
-        className={`${className} box-border ${look.className}`}
-        style={{ ...look.style, ...(key === today && h === nowHour ? outline : null) }}
-      >
-        {text && slot ? <span className={`rounded px-1.5 py-0.5 ${filled ? 'text-ink' : 'text-text'}`}>{slot.label ? `${name} · ${slot.label}` : name}</span> : null}
-      </button>
-    )
-  }
+  const later = shiftKey(end, 7)
 
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-0.5">
-          <button type="button" aria-label="Earlier" onClick={() => setEndKey(shiftKey(end, -step))} className={`${arrow} -ml-3`}>
+          <button type="button" aria-label="Earlier week" onClick={() => setEndKey(shiftKey(end, -7))} className={`${arrow} -ml-3`}>
             ‹
           </button>
-          <span className="font-mono text-xs tracking-[0.06em] text-muted">{rangeLabel}</span>
-          <button type="button" aria-label="Later" disabled={end >= today} onClick={() => setEndKey(shiftKey(end, step) > today ? today : shiftKey(end, step))} className={arrow}>
+          <span className="font-mono text-xs tracking-[0.06em] text-muted">
+            {format(parseISO(first), 'd MMM').toUpperCase()} – {format(parseISO(end), 'd MMM yyyy').toUpperCase()}
+          </span>
+          <button type="button" aria-label="Later week" disabled={end >= today} onClick={() => setEndKey(later > today ? today : later)} className={arrow}>
             ›
           </button>
         </div>
         <Segmented
-          label="Range"
-          value={range}
-          onChange={setRange}
+          label="Totals for"
+          value={scope}
+          onChange={setScope}
           options={[
-            { value: 'day', label: 'day' },
-            { value: 'week', label: 'week' },
+            { value: 'day', label: end === today ? 'today' : shortDayLabel(end).toLowerCase() },
+            { value: 'week', label: end === today ? 'last 7 days' : 'these 7 days' },
           ]}
         />
       </div>
@@ -115,68 +91,32 @@ export default function Track() {
           <span className="text-lime">actually</span> go?
         </h1>
         <div className="flex flex-wrap gap-3">
-          <StatSticker value={`${totalHours(byLabel)}h`} label="tracked" bg="#CDF56A" rotate={-2} />
-          {top.map((l, i) => (
-            <StatSticker key={l.id} value={`${byLabel[l.id]}h`} label={l.name} bg={l.color} rotate={i ? -1 : 1.5} />
-          ))}
-          <StatSticker value={`${hoursOf(byLabel, leakIds)}h`} label="leaked" rotate={-1} leak />
+          <StatSticker value={`${toHours(total)}h`} label="tracked" bg="#CDF56A" rotate={-2} />
+          <StatSticker value={top ? `${toHours(top.minutes)}h` : '–'} label={topLabel?.name ?? 'top label'} bg={topLabel?.color} rotate={1.5} />
+          <StatSticker value={`${toHours(leaked)}h`} label="leaked" rotate={-1} leak />
           <StatSticker value={peak === null ? '–' : `${hourLabel(peak)}–${hourLabel((peak + 3) % 24)}`} label="peak focus hours" bg="#86CBFF" rotate={2} />
         </div>
       </div>
 
-      {loading ? (
+      {shown.loading ? (
         <p className={loadingCls}>LOADING…</p>
       ) : (
-        <section className="bg-surface border-[1.5px] border-line rounded-card px-5 py-[18px] flex flex-col gap-3">
-          <div className="flex flex-wrap justify-between items-center gap-2.5">
-            <h2 className="m-0 font-display text-[20px] font-extrabold tracking-[-0.02em]">{range === 'day' ? 'hour by hour' : 'every hour, 7 days'}</h2>
-            <Legend />
-          </div>
-          {range === 'day' ? (
-            <div className="grid grid-cols-[52px_minmax(0,1fr)] gap-x-2.5 gap-y-1 items-center">
-              {order.map((h) => (
-                <div key={h} className="contents">
-                  <span className={`font-mono text-[11.5px] font-semibold ${end === today && h === nowHour ? 'text-lime' : 'text-muted'}`}>{hourLabel(h)}:00</span>
-                  {cell(end, h, 'h-9 rounded-lg px-1.5 text-left text-xs font-bold truncate', true)}
-                </div>
-              ))}
+        <>
+          <section className="bg-surface border-[1.5px] border-line rounded-card px-5 py-[18px]">
+            <Donut slices={slices} labels={byId} />
+          </section>
+          <section className="bg-surface border-[1.5px] border-line rounded-card px-5 py-[18px] flex flex-col gap-3">
+            <div className="flex flex-wrap justify-between items-center gap-2.5">
+              <h2 className="m-0 font-display text-[20px] font-extrabold tracking-[-0.02em]">what actually happened</h2>
+              <Legend />
             </div>
-          ) : (
-            <div className="overflow-x-auto py-0.5">
-              <div className="min-w-[760px] flex flex-col gap-1">
-                {viewKeys.map((key) => (
-                  <div key={key} className="grid grid-cols-[76px_minmax(0,1fr)] gap-2.5 items-center">
-                    <span className={`font-mono text-[11.5px] font-semibold ${key === today ? 'text-lime' : 'text-muted'}`}>{shortDayLabel(key)}</span>
-                    <div className="flex gap-[3px]">{order.map((h) => cell(key, h, 'flex-1 h-[26px] rounded p-0', false))}</div>
-                  </div>
-                ))}
-                <div className="grid grid-cols-[76px_minmax(0,1fr)] gap-2.5 mt-0.5">
-                  <span />
-                  <div className="flex gap-[3px]">
-                    {order.map((h) => (
-                      <span key={h} className="flex-1 text-center font-mono text-[10px] text-muted">
-                        {hourLabel(h)}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-        </section>
+            <Timeline dates={rows} entries={shown.entries} today={today} now={now} dayStartHour={start} />
+            <span className="text-xs text-muted">drag across empty space to add time · drag a block to move it, its edges to resize · click to edit</span>
+          </section>
+        </>
       )}
 
-      {!loading && <PatternCard today={today} leak={repeatedLeak(lastKeys(today, 7).map(dayOf), leakIds)} behind={behindTarget(weekSpent, targets, daysLeft)} labels={byId} />}
-
-      {editing && (
-        <SlotEditor
-          hour={editing.hour}
-          current={dayOf(editing.date).actual?.[String(editing.hour)]}
-          dayStartHour={start}
-          onSave={(entries) => user && void writeSlots(user.uid, editing.date, entries)}
-          onClose={() => setEditing(null)}
-        />
-      )}
+      {!recent.loading && <PatternCard today={today} leak={leakHour(recent.entries, leakIds, start)} behind={behindTarget(spent, targets, daysLeft)} labels={byId} />}
     </>
   )
 }

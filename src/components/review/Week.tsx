@@ -8,7 +8,9 @@ import { useTasks } from '../../hooks/useTasks'
 import { useUserDoc } from '../../hooks/useUserDoc'
 import { dayKey, hourLabel, lastKeys, shiftKey, weekRange } from '../../lib/dates'
 import { db } from '../../lib/firebase'
-import { expenseLabelId, hoursByLabel, labelTotals, peakWindowStart, totalHours } from '../../lib/metrics'
+import { expenseLabelId, labelTotals, peakWindowStart } from '../../lib/metrics'
+import { minutesByLabel, pieTotals, toHours } from '../../lib/timeline'
+import { useEntries } from '../../hooks/useEntries'
 import { periodFor } from '../../lib/plans-core'
 import { bestKey, longestRun, weekWrappedOpen, winsFor } from '../../lib/review-core'
 import { appliesOn } from '../../lib/rituals-core'
@@ -38,18 +40,18 @@ export function Week({ today }: { today: string }) {
   const { items: weeks } = useCollection<WeekDoc>('weeks')
 
   const byDate = new Map(days.map((d) => [d.id, d]))
-  const dayOf = (k: string) => byDate.get(k) ?? {}
+  const { entries } = useEntries(start, end)
   const open = weekWrappedOpen(today, start, wso)
 
-  const byLabel = hoursByLabel(keys.map(dayOf))
+  const slices = pieTotals(minutesByLabel(entries, settings.dayStartHour))
+  const tracked = slices.reduce((s, x) => s + x.minutes, 0)
   const isLeak = (id: string) => !!activity.byId.get(id)?.isLeak
-  const top = Object.entries(byLabel)
-    .filter(([id]) => !isLeak(id))
-    .sort((a, b) => b[1] - a[1])[0]
+  const top = slices.find((s) => s.labelId && !isLeak(s.labelId))
   const peak = peakWindowStart(sessions)
   const wins = keys.flatMap((k) => winsFor(k, tasks, byDate.get(k)?.wins, settings.dayStartHour))
   const productive = bestKey(keys, (k) => {
-    const hours = Object.entries(hoursByLabel([dayOf(k)])).reduce((s, [id, h]) => s + (isLeak(id) ? 0 : h), 0)
+    const mine = entries.filter((e) => e.date === k && !isLeak(e.labelId ?? ''))
+    const hours = Object.values(minutesByLabel(mine, settings.dayStartHour)).reduce((s, m) => s + m, 0) / 60
     return hours + tasks.filter((t) => t.status === 'done' && t.doneAt && dayKey(new Date(t.doneAt), settings.dayStartHour) === k).length
   })
   const streak = rituals
@@ -67,8 +69,8 @@ export function Week({ today }: { today: string }) {
   }
 
   const cards: WrappedCard[] = [
-    { title: 'total tracked', big: `${totalHours(byLabel)}h`, sub: 'every logged hour this week', bg: '#B8A6FF' },
-    { title: 'top label', big: top ? (activity.byId.get(top[0])?.name ?? 'no label') : 'wide open', sub: top ? `${top[1]} hours` : 'nothing logged yet', bg: (top && activity.byId.get(top[0])?.color) || '#86CBFF' },
+    { title: 'total tracked', big: `${toHours(tracked)}h`, sub: 'every logged hour this week', bg: '#B8A6FF' },
+    { title: 'top label', big: top ? (activity.byId.get(top.labelId)?.name ?? 'no label') : 'wide open', sub: top ? `${toHours(top.minutes)} hours` : 'nothing logged yet', bg: (top && activity.byId.get(top.labelId)?.color) || '#86CBFF' },
     { title: 'best focus hour', big: peak === null ? 'tbd' : `${hourLabel(peak)}:00`, sub: peak === null ? 'no focus sessions this week' : 'the start of your strongest 3 hours', bg: '#86CBFF' },
     { title: 'most productive day', big: productive ? format(parseISO(productive), 'EEEE').toLowerCase() : 'any of them', sub: 'tracked hours plus to-dos finished', bg: '#CDF56A' },
     { title: 'longest ritual streak', big: streak?.run ? `${streak.run} in a row` : 'fresh start', sub: streak?.run ? streak.name : 'next week is a clean slate', bg: '#FF8FB8' },

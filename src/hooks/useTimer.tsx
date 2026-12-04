@@ -1,12 +1,13 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
-import { addDoc, collection, doc, getDoc, updateDoc } from 'firebase/firestore'
+import { collection, doc, getDocs, query, setDoc, updateDoc, where } from 'firebase/firestore'
 import { db } from '../lib/firebase'
 import { playChime } from '../lib/chime'
-import { dayKey } from '../lib/dates'
-import { advance, elapsedFor, formatClock, idleTimer, isRunning, pause, remainingFor, reset, sessionHour, start, totalFor, wholeMinutes } from '../lib/timer'
-import { writeSlots } from './useDay'
+import { dayKey, formatTime, minutesSinceDayStart, shiftKey } from '../lib/dates'
+import { saveBlock } from '../lib/entries'
+import { sessionPieces } from '../lib/timeline'
+import { advance, blockStart, elapsedFor, formatClock, idleTimer, isRunning, pause, remainingFor, reset, start, totalFor, wholeMinutes } from '../lib/timer'
 import { safeWrite } from '../lib/write'
-import type { ActiveTimer, DayDoc, TimerMode, UserDoc } from '../types'
+import type { ActiveTimer, Entry, TimerMode, UserDoc } from '../types'
 import { useAuth } from './useAuth'
 import { useUserDoc } from './useUserDoc'
 
@@ -46,16 +47,17 @@ interface TimerApi {
 
 const TimerContext = createContext<TimerApi | null>(null)
 
-/** A finished focus session: save it and fill the tracked hour it mostly covered, if that hour is empty. */
+/** A finished focus session: save it and put its real minutes on the timeline, trimmed around what is there. */
 async function saveFocusSession(uid: string, t: ActiveTimer, endMs: number, workedMs: number, early: boolean, settings: UserDoc) {
-  const startMs = endMs - workedMs
-  const labelId = t.labelId ?? t.cat ?? 'other'
-  const date = dayKey(new Date(endMs), settings.dayStartHour)
+  const dsh = settings.dayStartHour
+  const startMs = blockStart(t.startedAt, endMs, workedMs)
+  const labelId = t.labelId ?? t.cat
   const actualMin = wholeMinutes(workedMs)
+  const ref = doc(collection(db, 'users', uid, 'sessions'))
   void safeWrite(
     () =>
-      addDoc(collection(db, 'users', uid, 'sessions'), {
-        date,
+      setDoc(ref, {
+        date: dayKey(new Date(endMs), dsh),
         start: startMs,
         end: endMs,
         minutes: actualMin,
@@ -63,15 +65,18 @@ async function saveFocusSession(uid: string, t: ActiveTimer, endMs: number, work
         plannedMin: wholeMinutes(totalFor(t, settings.pomodoro)),
         finishedEarly: early,
         taskTitle: t.taskTitle || 'focus session',
-        labelId,
+        ...(labelId ? { labelId } : {}),
         ...(t.taskId ? { taskId: t.taskId } : {}),
       }),
     "couldn't save that session.",
   )
-  const hour = String(sessionHour(startMs, endMs))
-  const snap = await getDoc(doc(db, 'users', uid, 'days', date))
-  const actual = (snap.data() as Partial<DayDoc> | undefined)?.actual ?? {}
-  if (!actual[hour]) await writeSlots(uid, date, { [hour]: { labelId, ...(t.taskTitle ? { label: t.taskTitle } : {}) } })
+  const date = dayKey(new Date(startMs), dsh)
+  const from = minutesSinceDayStart(formatTime(new Date(startMs)), dsh)
+  const range = { start: from, end: from + wholeMinutes(endMs - startMs) }
+  const snap = await getDocs(query(collection(db, 'users', uid, 'entries'), where('date', '>=', date), where('date', '<=', shiftKey(date, 1))))
+  const taken = snap.docs.map((d) => d.data() as Omit<Entry, 'id'>)
+  const pieces = sessionPieces(date, range, taken, dsh)
+  if (pieces.length > 0) saveBlock(uid, pieces, { labelId: labelId ?? null, note: t.taskTitle, source: 'pomodoro', sessionId: ref.id }, dsh)
 }
 
 export function TimerProvider({ children }: { children: ReactNode }) {

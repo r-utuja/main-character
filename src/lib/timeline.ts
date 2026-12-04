@@ -85,6 +85,14 @@ export function pieceTimes(piece: Range, dayStartHour: number): { start: string;
   return { start: timeFromMinutes(piece.start, dayStartHour), end: timeFromMinutes(piece.end, dayStartHour) }
 }
 
+/** A finished session as blocks: each day's part is trimmed to what is free, or left out. */
+export function sessionPieces(date: string, wanted: Range, entries: (Timed & Pick<Entry, 'date'>)[], dayStartHour: number): Piece[] {
+  return splitRange(date, wanted.start, wanted.end).flatMap((piece) => {
+    const fitted = fitRange(piece, entries.filter((e) => e.date === piece.date).map((e) => entryRange(e, dayStartHour)))
+    return fitted ? [{ date: piece.date, ...fitted }] : []
+  })
+}
+
 export type DragMode = 'draw' | 'move' | 'start' | 'end'
 
 /** The block while it is being dragged, snapped to 15 minutes. `from` and `to` are the pointer's minutes. */

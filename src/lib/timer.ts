@@ -29,7 +29,8 @@ export function progressFor(t: ActiveTimer, now: number, pomo: PomodoroSettings)
 
 export function start(t: ActiveTimer, now: number, pomo: PomodoroSettings): ActiveTimer {
   const left = typeof t.remainingMs === 'number' ? t.remainingMs : modeMs(t.mode, pomo)
-  const next: ActiveTimer = { ...t, endsAt: now + left, totalMs: t.totalMs ?? modeMs(t.mode, pomo) }
+  const startedAt = typeof t.remainingMs === 'number' ? t.startedAt : now
+  const next: ActiveTimer = { ...t, endsAt: now + left, totalMs: t.totalMs ?? modeMs(t.mode, pomo), startedAt }
   delete next.remainingMs
   return next
 }
@@ -47,6 +48,7 @@ export function reset(t: ActiveTimer): ActiveTimer {
   delete next.endsAt
   delete next.remainingMs
   delete next.totalMs
+  delete next.startedAt
   return next
 }
 
@@ -71,9 +73,10 @@ export function advance(t: ActiveTimer, pomo: PomodoroSettings): ActiveTimer {
   return { ...base, mode: 'focus', session: t.mode === 'long' ? 1 : t.session + 1 }
 }
 
-/** The clock hour that holds most of a session (the hour of its midpoint). */
-export function sessionHour(startMs: number, endMs: number): number {
-  return new Date((startMs + endMs) / 2).getHours()
+/** Where a finished session starts on the clock: its real start, unless long pauses would stretch the block. */
+export function blockStart(startedAt: number | undefined, endMs: number, workedMs: number): number {
+  const worked = endMs - workedMs
+  return startedAt && startedAt <= worked && worked - startedAt <= 15 * 60000 ? startedAt : worked
 }
 
 /** MM:SS, rounding up so 00:00 only shows when it is really over. */

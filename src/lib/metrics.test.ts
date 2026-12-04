@@ -1,18 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { behindTarget, focusedHours, hoursByLabel, hoursOf, peakWindowStart, repeatedLeak, totalHours } from './metrics'
+import { behindTarget, focusedHours, peakWindowStart } from './metrics'
 import { weekRange } from './dates'
 
-const slot = (labelId: string) => ({ labelId })
-const leaks = new Set(['leak'])
-
-describe('tracked hours', () => {
-  it('counts actual hours per label, reading v1 slots too', () => {
-    const by = hoursByLabel([{ actual: { '1': slot('leak'), '2': slot('college'), '3': { cat: 'college' } } }, {}])
-    expect(by).toEqual({ leak: 1, college: 2 })
-    expect(totalHours(by)).toBe(3)
-    expect(hoursOf(by, leaks)).toBe(1)
-    expect(totalHours(hoursByLabel([]))).toBe(0)
-  })
+describe('focus and targets', () => {
   it('sums minutes into hours and handles empty', () => {
     expect(focusedHours([{ minutes: 25 }, { minutes: 35 }])).toBe(1)
     expect(focusedHours([])).toBe(0)
@@ -21,12 +11,6 @@ describe('tracked hours', () => {
     const at = (h: number) => ({ start: new Date(2026, 10, 20, h, 10).getTime() })
     expect(peakWindowStart([])).toBeNull()
     expect(peakWindowStart([at(22), at(23), at(0), at(0), at(10)])).toBe(22)
-  })
-  it('needs a leak on 3 days at the same hour', () => {
-    const leakAt = (h: number) => ({ actual: { [String(h)]: slot('leak') } })
-    expect(repeatedLeak([leakAt(16), leakAt(16), leakAt(9)], leaks)).toBeNull()
-    expect(repeatedLeak([leakAt(16), leakAt(16), leakAt(16)], leaks)).toEqual({ hour: 16, days: 3 })
-    expect(repeatedLeak([leakAt(16), leakAt(16), leakAt(16)], new Set())).toBeNull()
   })
   it('mentions a target only late in the week and well behind', () => {
     const targets = [

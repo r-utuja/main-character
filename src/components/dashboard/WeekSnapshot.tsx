@@ -1,14 +1,12 @@
 import { Link } from 'react-router-dom'
 import { useLabels } from '../../hooks/useLabels'
-import { hoursByLabel } from '../../lib/metrics'
-import type { DayDoc } from '../../types'
+
 import { Bar } from '../ui/Bar'
 import { cardTitleCls } from '../ui/formClasses'
 
 /** Hours tracked this week per activity label, against the optional weekly target. */
-export function WeekSnapshot({ days }: { days: Partial<DayDoc>[] }) {
+export function WeekSnapshot({ spent }: { spent: Record<string, number> }) {
   const { all } = useLabels('activity')
-  const spent = hoursByLabel(days)
   const rows = all.filter((l) => (spent[l.id] ?? 0) > 0 || (l.weeklyTargetHours ?? 0) > 0)
   const max = Math.max(1, ...rows.map((l) => spent[l.id] ?? 0))
 
@@ -20,7 +18,7 @@ export function WeekSnapshot({ days }: { days: Partial<DayDoc>[] }) {
           track →
         </Link>
       </div>
-      {rows.length === 0 && <p className="m-0 text-sm text-muted">no hours logged yet. tap a cell above.</p>}
+      {rows.length === 0 && <p className="m-0 text-sm text-muted">no hours logged yet. drag across the timeline above.</p>}
       {rows.map((l) => {
         const hours = spent[l.id] ?? 0
         const target = l.weeklyTargetHours ?? 0

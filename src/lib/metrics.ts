@@ -1,11 +1,5 @@
 // Pure functions for every derived metric. Nothing here touches Firebase or the clock.
-import type { Session, Slot } from '../types'
-import { slotLabelId } from './slots'
-
-interface PlanActual {
-  plan?: Record<string, Slot>
-  actual?: Record<string, Slot>
-}
+import type { Session } from '../types'
 
 /** Sessions that count towards today's tally: those ending after the last reset. */
 export function countedSessions<T extends { end: number }>(sessions: T[], resetAt = 0): T[] {
@@ -35,45 +29,7 @@ export function peakWindowStart(sessions: Pick<Session, 'start'>[], windowHours 
   return best
 }
 
-// ---- tracked hours ----
-
-/** Hours per activity label across days (actual only). */
-export function hoursByLabel(days: PlanActual[]): Record<string, number> {
-  const out: Record<string, number> = {}
-  for (const d of days) {
-    for (const slot of Object.values(d.actual ?? {})) {
-      const id = slotLabelId(slot)
-      if (id) out[id] = (out[id] ?? 0) + 1
-    }
-  }
-  return out
-}
-
-export function totalHours(byLabel: Record<string, number>): number {
-  return Object.values(byLabel).reduce((s, n) => s + n, 0)
-}
-
-export function hoursOf(byLabel: Record<string, number>, ids: Set<string>): number {
-  return totalHours(Object.fromEntries(Object.entries(byLabel).filter(([id]) => ids.has(id))))
-}
-
-export interface LeakPattern {
-  hour: number
-  days: number
-}
-
-/** The same clock hour was a leak on 3+ of the given days. Returns the worst hour. */
-export function repeatedLeak(days: PlanActual[], leakIds: Set<string>, minDays = 3): LeakPattern | null {
-  const perHour = new Array<number>(24).fill(0)
-  for (const d of days) {
-    for (const [hour, slot] of Object.entries(d.actual ?? {})) if (leakIds.has(slotLabelId(slot) ?? '')) perHour[Number(hour)]++
-  }
-  let best: LeakPattern | null = null
-  perHour.forEach((count, hour) => {
-    if (count >= minDays && (!best || count > best.days)) best = { hour, days: count }
-  })
-  return best
-}
+// ---- weekly targets ----
 
 export interface BehindTarget {
   labelId: string

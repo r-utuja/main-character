@@ -93,6 +93,8 @@ export interface ActiveTimer {
   taskId?: string
   taskTitle?: string
   labelId?: string
+  /** when the current run was first started */
+  startedAt?: number
   /** full length of the current run, fixed when it starts */
   totalMs?: number
   /** v1 */

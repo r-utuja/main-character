@@ -1,16 +1,17 @@
 import { useState } from 'react'
 import { useAuth } from '../../hooks/useAuth'
 import { hourLabel, shiftKey } from '../../lib/dates'
-import type { BehindTarget, LeakPattern } from '../../lib/metrics'
-import { addPlan } from '../../lib/plans'
+import type { BehindTarget } from '../../lib/metrics'
 import { readPref, writePref } from '../../lib/prefs'
+import { addTask } from '../../lib/tasks'
+import type { LeakHour } from '../../lib/timeline'
 import { toast } from '../../lib/toast'
 import type { Label } from '../../types'
 import { Button } from '../ui/Button'
 
 interface Props {
   today: string
-  leak: LeakPattern | null
+  leak: LeakHour | null
   behind: BehindTarget | null
   labels: Map<string, Label>
 }
@@ -34,9 +35,9 @@ export function PatternCard({ today, leak, behind, labels }: Props) {
   const plan = async () => {
     if (!user) return
     const tomorrow = shiftKey(today, 1)
-    const goal = leak ? `${hourLabel(leak.hour)}:00 → walk + easiest thing` : `a block of ${name}`
-    void addPlan(user.uid, { title: goal, horizon: 'day', period: tomorrow, deadline: tomorrow, ...(behind && !leak ? { labelId: behind.labelId } : {}) })
-    toast('added to tomorrow’s plans.')
+    const title = leak ? `${hourLabel(leak.hour)}:00 → walk + easiest thing` : `a block of ${name}`
+    void addTask(user.uid, { title, order: Date.now(), day: tomorrow, deadline: tomorrow, ...(behind && !leak ? { labelId: behind.labelId } : {}) })
+    toast('added to your list for tomorrow.')
     dismiss()
   }
 
@@ -47,7 +48,7 @@ export function PatternCard({ today, leak, behind, labels }: Props) {
       <p className="m-0 text-[14.5px] leading-[1.45] text-text-soft">{body}</p>
       <div className="flex gap-2.5 mt-1">
         <Button onClick={() => void plan()} className="shadow-none">
-          plan it for tomorrow
+          add it for tomorrow
         </Button>
         <Button variant="ghost" onClick={dismiss}>
           not now
