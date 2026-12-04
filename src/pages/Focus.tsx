@@ -49,7 +49,7 @@ export default function Focus() {
   const wantedId = params.get('task')
   const wanted = wantedId ? tasks.find((t) => t.id === wantedId) : undefined
   useEffect(() => {
-    if (wanted && timer.taskId !== wanted.id && !running) {
+    if (wanted && timer.taskId !== wanted.id && !(running && timer.mode === 'focus')) {
       setTask({ id: wanted.id, title: wanted.title, labelId: wanted.labelId ?? timer.labelId })
     }
     // run once the wanted task is known
