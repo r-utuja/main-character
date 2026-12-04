@@ -61,3 +61,12 @@ Where the spec was ambiguous, the simplest option matching the mockups was chose
 - Done to-dos are archived by the app while it is open; the board also hides stale ones on its own, so nothing lingers.
 - The ongoing limit is a new setting (`ongoingLimit`, 0 = none). The old `wipLimit` is ignored, because v2 has no limit by default.
 - Old tickets keep subtasks and blocked reasons as the to-do's note.
+
+## v2, phase C: plans
+
+- Three columns (day, week, month), each with its own arrows.
+- A new plan's deadline is the last day of its period. Moving a deadline also moves the plan into the period that holds it.
+- "drop" hides a plan (`dropped: true`) without deleting it; its to-dos stay. Deleting is only in the side panel.
+- A plan with to-dos is complete when all of them are done; one without uses its checkbox.
+- Weeks that start on Sunday take the ISO number of the Monday inside them.
+- Passed deadlines use a muted orange (`passed` colour).
