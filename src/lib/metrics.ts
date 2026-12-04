@@ -1,35 +1,16 @@
 // Pure functions for every derived metric. Nothing here touches Firebase or the clock.
-import type { Session, Slot, SlotCat, WorkCat } from '../types'
+import type { Session, Slot, TinyTodo } from '../types'
+import { slotLabelId } from './slots'
+import { moneyLabelId } from './labels-core'
 
 interface PlanActual {
   plan?: Record<string, Slot>
   actual?: Record<string, Slot>
 }
 
-/** Plan = reality: matching hours / hours where both plan and actual are set. null when nothing to compare. */
-export function planEqualsReality(days: PlanActual[]): number | null {
-  let both = 0
-  let same = 0
-  for (const d of days) {
-    for (const [hour, a] of Object.entries(d.actual ?? {})) {
-      const p = d.plan?.[hour]
-      if (!p) continue
-      both++
-      if (p.cat === a.cat) same++
-    }
-  }
-  return both === 0 ? null : same / both
-}
-
-/** Count of actual slots with a given category across days. */
-export function countActual(days: PlanActual[], cat: SlotCat): number {
-  let n = 0
-  for (const d of days) for (const s of Object.values(d.actual ?? {})) if (s.cat === cat) n++
-  return n
-}
-
-export function leakedHours(days: PlanActual[]): number {
-  return countActual(days, 'leak')
+/** Sessions that count towards today's tally: those ending after the last reset. */
+export function countedSessions<T extends { end: number }>(sessions: T[], resetAt = 0): T[] {
+  return sessions.filter((s) => s.end > resetAt)
 }
 
 /** Sum of session minutes / 60. */
@@ -55,9 +36,26 @@ export function peakWindowStart(sessions: Pick<Session, 'start'>[], windowHours 
   return best
 }
 
-/** Hours spent in a work category (actual slots). */
-export function hoursSpent(days: PlanActual[], cat: WorkCat): number {
-  return countActual(days, cat)
+// ---- tracked hours ----
+
+/** Hours per activity label across days (actual only). */
+export function hoursByLabel(days: PlanActual[]): Record<string, number> {
+  const out: Record<string, number> = {}
+  for (const d of days) {
+    for (const slot of Object.values(d.actual ?? {})) {
+      const id = slotLabelId(slot)
+      if (id) out[id] = (out[id] ?? 0) + 1
+    }
+  }
+  return out
+}
+
+export function totalHours(byLabel: Record<string, number>): number {
+  return Object.values(byLabel).reduce((s, n) => s + n, 0)
+}
+
+export function hoursOf(byLabel: Record<string, number>, ids: Set<string>): number {
+  return totalHours(Object.fromEntries(Object.entries(byLabel).filter(([id]) => ids.has(id))))
 }
 
 export interface LeakPattern {
@@ -65,11 +63,11 @@ export interface LeakPattern {
   days: number
 }
 
-/** Rule 1: the same clock hour was a leak on 3+ of the given days. Returns the worst hour. */
-export function leakPattern(days: PlanActual[], minDays = 3): LeakPattern | null {
+/** The same clock hour was a leak on 3+ of the given days. Returns the worst hour. */
+export function repeatedLeak(days: PlanActual[], leakIds: Set<string>, minDays = 3): LeakPattern | null {
   const perHour = new Array<number>(24).fill(0)
   for (const d of days) {
-    for (const [hour, s] of Object.entries(d.actual ?? {})) if (s.cat === 'leak') perHour[Number(hour)]++
+    for (const [hour, slot] of Object.entries(d.actual ?? {})) if (leakIds.has(slotLabelId(slot) ?? '')) perHour[Number(hour)]++
   }
   let best: LeakPattern | null = null
   perHour.forEach((count, hour) => {
@@ -78,71 +76,39 @@ export function leakPattern(days: PlanActual[], minDays = 3): LeakPattern | null
   return best
 }
 
-export interface BehindCategory {
-  cat: WorkCat
-  shortBy: number // hours
+export interface BehindTarget {
+  labelId: string
+  shortBy: number
 }
 
-/** Rule 2: a category is more than 40% behind its weekly budget with 2 or fewer days left. Returns the most behind. */
-export function behindCategory(
-  spent: Record<string, number>,
-  budget: Record<string, number>,
-  daysLeft: number,
-): BehindCategory | null {
+/** A label more than 40% short of its weekly target with 2 or fewer days left. Returns the most behind. */
+export function behindTarget(spent: Record<string, number>, targets: { labelId: string; hours: number }[], daysLeft: number): BehindTarget | null {
   if (daysLeft > 2) return null
-  let best: BehindCategory | null = null
-  for (const [cat, planned] of Object.entries(budget)) {
-    if (!planned || planned <= 0) continue
-    const short = planned - (spent[cat] ?? 0)
-    if (short / planned > 0.4 && (!best || short > best.shortBy)) best = { cat: cat as WorkCat, shortBy: short }
+  let best: BehindTarget | null = null
+  for (const { labelId, hours } of targets) {
+    if (hours <= 0) continue
+    const shortBy = hours - (spent[labelId] ?? 0)
+    if (shortBy / hours > 0.4 && (!best || shortBy > best.shortBy)) best = { labelId, shortBy }
   }
   return best
 }
 
-/** The category with the biggest shortfall in hours, or null if nobody is behind. Used for the one-line note. */
-export function mostBehind(spent: Record<string, number>, budget: Record<string, number>): BehindCategory | null {
-  let best: BehindCategory | null = null
-  for (const [cat, planned] of Object.entries(budget)) {
-    if (!planned || planned <= 0) continue
-    const short = planned - (spent[cat] ?? 0)
-    if (short > 0 && (!best || short > best.shortBy)) best = { cat: cat as WorkCat, shortBy: short }
-  }
-  return best
-}
+// ---- rituals ----
 
-export interface PlanBlock {
-  hours: number[] // clock hours, in day order
-  cat: SlotCat
-  label: string
-  ifThen?: string
-}
-
-/** Group the plan into runs of consecutive hours (in day order) with the same category and label. */
-export function planBlocks(plan: Record<string, Slot>, order: number[]): PlanBlock[] {
-  const blocks: PlanBlock[] = []
-  for (const h of order) {
-    const s = plan[String(h)]
-    if (!s) continue
-    const last = blocks[blocks.length - 1]
-    const label = s.label ?? ''
-    if (last && last.cat === s.cat && last.label === label && order.indexOf(last.hours[last.hours.length - 1]) === order.indexOf(h) - 1) {
-      last.hours.push(h)
-      if (!last.ifThen && s.ifThen) last.ifThen = s.ifThen
-    } else {
-      blocks.push({ hours: [h], cat: s.cat, label, ifThen: s.ifThen })
-    }
-  }
-  return blocks
+/** The minimum viable day list: what was saved for that day, else the defaults from settings. */
+export function tinyTodosFor(saved: TinyTodo[] | undefined, defaults: string[]): TinyTodo[] {
+  return saved ?? defaults.map((text, i) => ({ id: `default-${i}`, text, done: false }))
 }
 
 export interface HabitDay {
   habits?: Record<string, 'full' | 'tiny'>
   mvd?: boolean
   mvdDone?: boolean[]
+  mvdTodos?: { done: boolean }[]
 }
 
 function anyDone(d: HabitDay): boolean {
-  return Object.keys(d.habits ?? {}).length > 0 || (d.mvdDone ?? []).some(Boolean)
+  return Object.keys(d.habits ?? {}).length > 0 || (d.mvdTodos ?? []).some((t) => t.done) || (d.mvdDone ?? []).some(Boolean)
 }
 
 /** Whether a ritual applies `offset` days before today. */
@@ -198,10 +164,10 @@ export function missedYesterday(
 // ---- money ----
 import { getDaysInMonth, parseISO } from 'date-fns'
 
-/** INR with Indian digit grouping: 7450 -> ₹7,450, 123456 -> ₹1,23,456. */
-export function formatINR(n: number): string {
+/** Indian digit grouping: 7450 -> ₹7,450, 123456 -> ₹1,23,456. */
+export function formatINR(n: number, symbol = '₹'): string {
   const v = Math.round(Number.isFinite(n) ? n : 0)
-  return (v < 0 ? '-₹' : '₹') + Math.abs(v).toLocaleString('en-IN')
+  return (v < 0 ? '-' : '') + symbol + Math.abs(v).toLocaleString('en-IN')
 }
 
 export function sumAmounts(list: { amount: number }[]): number {
@@ -232,21 +198,25 @@ export function budgetVerdict(spent: number, monthlyBudget: number, gone: number
   return spent / monthlyBudget <= gone ? 'on track' : 'running hot'
 }
 
-/** Totals per category. */
-export function categoryTotals(list: { cat: string; amount: number }[]): Record<string, number> {
+/** The label an expense belongs to; v1 expenses only have a category name. */
+export function expenseLabelId(e: { labelId?: string; cat?: string }): string {
+  return e.labelId ?? moneyLabelId(e.cat ?? 'other')
+}
+
+export function labelTotals(list: { labelId?: string; cat?: string; amount: number }[]): Record<string, number> {
   const out: Record<string, number> = {}
-  for (const e of list) out[e.cat] = (out[e.cat] ?? 0) + e.amount
+  for (const e of list) out[expenseLabelId(e)] = (out[expenseLabelId(e)] ?? 0) + e.amount
   return out
 }
 
-/** The category taking over 30% of the month's spending, if any (the biggest one). */
-export function spendNudge(totals: Record<string, number>): { cat: string; pct: number } | null {
+/** The label taking over 30% of the month's spending, if any (the biggest one). */
+export function spendNudge(totals: Record<string, number>): { labelId: string; pct: number } | null {
   const total = Object.values(totals).reduce((s, n) => s + n, 0)
   if (total <= 0) return null
-  let best: { cat: string; pct: number } | null = null
-  for (const [cat, amount] of Object.entries(totals)) {
+  let best: { labelId: string; pct: number } | null = null
+  for (const [labelId, amount] of Object.entries(totals)) {
     const pct = (amount / total) * 100
-    if (pct > 30 && (!best || pct > best.pct)) best = { cat, pct }
+    if (pct > 30 && (!best || pct > best.pct)) best = { labelId, pct }
   }
   return best
 }

@@ -1,90 +1,66 @@
 import { describe, expect, it } from 'vitest'
-import {
-  behindCategory,
-  focusedHours,
-  leakPattern,
-  leakedHours,
-  mostBehind,
-  peakWindowStart,
-  planEqualsReality,
-} from './metrics'
+import { behindTarget, focusedHours, hoursByLabel, hoursOf, peakWindowStart, repeatedLeak, tinyTodosFor, totalHours } from './metrics'
+import { weekRange } from './dates'
 
-const slot = (cat: 'college' | 'leak' | 'sleep' | 'startup') => ({ cat })
+const slot = (labelId: string) => ({ labelId })
+const leaks = new Set(['leak'])
 
-describe('planEqualsReality', () => {
-  it('is null with nothing to compare (divide by zero)', () => {
-    expect(planEqualsReality([])).toBeNull()
-    expect(planEqualsReality([{ plan: { '1': slot('college') } }])).toBeNull()
-  })
-  it('counts only hours where both are set', () => {
-    const day = {
-      plan: { '9': slot('college'), '10': slot('college'), '11': slot('startup') },
-      actual: { '9': slot('college'), '10': slot('leak'), '12': slot('college') },
-    }
-    expect(planEqualsReality([day])).toBe(0.5)
-  })
-})
-
-describe('leakedHours / focusedHours', () => {
-  it('counts leak slots', () => {
-    expect(leakedHours([{ actual: { '1': slot('leak'), '2': slot('college'), '3': slot('leak') } }, {}])).toBe(2)
+describe('tracked hours', () => {
+  it('counts actual hours per label, reading v1 slots too', () => {
+    const by = hoursByLabel([{ actual: { '1': slot('leak'), '2': slot('college'), '3': { cat: 'college' } } }, {}])
+    expect(by).toEqual({ leak: 1, college: 2 })
+    expect(totalHours(by)).toBe(3)
+    expect(hoursOf(by, leaks)).toBe(1)
+    expect(totalHours(hoursByLabel([]))).toBe(0)
   })
   it('sums minutes into hours and handles empty', () => {
     expect(focusedHours([{ minutes: 25 }, { minutes: 35 }])).toBe(1)
     expect(focusedHours([])).toBe(0)
   })
-})
-
-describe('peakWindowStart', () => {
-  const at = (h: number) => ({ start: new Date(2026, 10, 20, h, 10).getTime() })
-  it('is null with no sessions', () => {
-    expect(peakWindowStart([])).toBeNull()
-  })
   it('finds the busiest 3-hour window, wrapping midnight', () => {
+    const at = (h: number) => ({ start: new Date(2026, 10, 20, h, 10).getTime() })
+    expect(peakWindowStart([])).toBeNull()
     expect(peakWindowStart([at(22), at(23), at(0), at(0), at(10)])).toBe(22)
   })
-})
-
-describe('leakPattern', () => {
-  const leakAt = (h: number) => ({ actual: { [String(h)]: slot('leak') } })
-  it('needs 3 days on the same hour', () => {
-    expect(leakPattern([leakAt(16), leakAt(16), leakAt(9)])).toBeNull()
-    expect(leakPattern([leakAt(16), leakAt(16), leakAt(16)])).toEqual({ hour: 16, days: 3 })
+  it('needs a leak on 3 days at the same hour', () => {
+    const leakAt = (h: number) => ({ actual: { [String(h)]: slot('leak') } })
+    expect(repeatedLeak([leakAt(16), leakAt(16), leakAt(9)], leaks)).toBeNull()
+    expect(repeatedLeak([leakAt(16), leakAt(16), leakAt(16)], leaks)).toEqual({ hour: 16, days: 3 })
+    expect(repeatedLeak([leakAt(16), leakAt(16), leakAt(16)], new Set())).toBeNull()
+  })
+  it('mentions a target only late in the week and well behind', () => {
+    const targets = [
+      { labelId: 'a', hours: 20 },
+      { labelId: 'b', hours: 10 },
+      { labelId: 'z', hours: 0 },
+    ]
+    expect(behindTarget({}, targets, 3)).toBeNull()
+    expect(behindTarget({ a: 18, b: 5 }, targets, 2)).toEqual({ labelId: 'b', shortBy: 5 })
+    expect(behindTarget({ a: 18, b: 7 }, targets, 2)).toBeNull()
+    expect(behindTarget({}, [{ labelId: 'z', hours: 0 }], 0)).toBeNull()
   })
 })
 
-describe('behindCategory / mostBehind', () => {
-  const budget = { college: 20, placement: 10 }
-  it('stays quiet when more than 2 days remain', () => {
-    expect(behindCategory({ college: 0, placement: 0 }, budget, 3)).toBeNull()
+describe('minimum viable day', () => {
+  it('prefills from settings until the day has its own list', () => {
+    expect(tinyTodosFor(undefined, ['water'])).toEqual([{ id: 'default-0', text: 'water', done: false }])
+    expect(tinyTodosFor([], ['water'])).toEqual([])
   })
-  it('fires when over 40% behind with 2 or fewer days left', () => {
-    expect(behindCategory({ college: 18, placement: 5 }, budget, 2)).toEqual({ cat: 'placement', shortBy: 5 })
-    expect(behindCategory({ college: 18, placement: 7 }, budget, 2)).toBeNull()
-  })
-  it('ignores zero budgets', () => {
-    expect(behindCategory({}, { college: 0 }, 1)).toBeNull()
-    expect(mostBehind({}, { college: 0 })).toBeNull()
-  })
-  it('names the biggest shortfall', () => {
-    expect(mostBehind({ college: 14, placement: 6 }, budget)).toEqual({ cat: 'college', shortBy: 6 })
+  it('one tiny to-do protects streaks', () => {
+    const done = { habits: { h: 'full' as const } }
+    const mvd = { mvd: true, mvdTodos: [{ done: true }] }
+    expect(habitStreak('h', (o) => [done, mvd, undefined, done][o])).toBe(2)
   })
 })
 
-import { habitStreak, missedYesterday, planBlocks } from './metrics'
-
-describe('planBlocks', () => {
-  const order = Array.from({ length: 24 }, (_, i) => i)
-  it('groups consecutive hours with the same cat and label', () => {
-    const plan = { '9': { cat: 'college' as const, label: 'study' }, '10': { cat: 'college' as const, label: 'study' }, '12': { cat: 'other' as const } }
-    const blocks = planBlocks(plan, order)
-    expect(blocks).toHaveLength(2)
-    expect(blocks[0].hours).toEqual([9, 10])
-  })
-  it('handles an empty plan', () => {
-    expect(planBlocks({}, order)).toEqual([])
+describe('weekRange', () => {
+  it('follows the chosen first day', () => {
+    expect(weekRange('2026-12-06', 1)).toEqual({ start: '2026-11-30', end: '2026-12-06' })
+    expect(weekRange('2026-12-06', 0)).toEqual({ start: '2026-12-06', end: '2026-12-12' })
   })
 })
+
+import { habitStreak, missedYesterday } from './metrics'
 
 describe('habitStreak', () => {
   const done = { habits: { h: 'full' as const } }
@@ -117,7 +93,7 @@ describe('missedYesterday', () => {
   })
 })
 
-import { budgetVerdict, categoryTotals, daysLeftInMonth, formatINR, monthGone, safeToSpend, spendNudge, sumAmounts } from './metrics'
+import { budgetVerdict, labelTotals, daysLeftInMonth, formatINR, monthGone, safeToSpend, spendNudge, sumAmounts } from './metrics'
 
 describe('money', () => {
   it('formats INR with Indian grouping', () => {
@@ -145,9 +121,10 @@ describe('money', () => {
     expect(budgetVerdict(100, 0, 0.5)).toBe('on track')
   })
   it('nudges when one category passes 30% of the month', () => {
-    const totals = categoryTotals([{ cat: 'food', amount: 2310 }, { cat: 'shopping', amount: 1450 }, { cat: 'transport', amount: 3690 }])
-    expect(spendNudge(totals)?.cat).toBe('transport')
-    expect(spendNudge({ a: 30, b: 30, c: 40 })?.cat).toBe('c')
+    const totals = labelTotals([{ cat: 'food & cafés', amount: 2310 }, { labelId: 'money-shopping', amount: 1450 }, { labelId: 'money-transport', amount: 3690 }])
+    expect(totals['money-food']).toBe(2310)
+    expect(spendNudge(totals)?.labelId).toBe('money-transport')
+    expect(spendNudge({ a: 30, b: 30, c: 40 })?.labelId).toBe('c')
     expect(spendNudge({ a: 30, b: 30, c: 30, d: 10 })).toBeNull()
     expect(spendNudge({})).toBeNull()
   })

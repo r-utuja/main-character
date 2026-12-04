@@ -1,12 +1,12 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
-import { addDoc, collection, doc, getDoc, setDoc, updateDoc } from 'firebase/firestore'
+import { addDoc, collection, doc, getDoc, updateDoc } from 'firebase/firestore'
 import { db } from '../lib/firebase'
 import { playChime } from '../lib/chime'
 import { dayKey } from '../lib/dates'
-import { advance, formatClock, idleTimer, isRunning, modeMs, pause, remainingFor, reset, sessionHour, start } from '../lib/timer'
-import { slotsPatch } from './useDay'
+import { advance, elapsedFor, formatClock, idleTimer, isRunning, pause, remainingFor, reset, sessionHour, start, totalFor, wholeMinutes } from '../lib/timer'
+import { writeSlots } from './useDay'
 import { safeWrite } from '../lib/write'
-import type { ActiveTimer, DayDoc, TimerMode, UserDoc, WorkCat } from '../types'
+import type { ActiveTimer, DayDoc, TimerMode, UserDoc } from '../types'
 import { useAuth } from './useAuth'
 import { useUserDoc } from './useUserDoc'
 
@@ -38,34 +38,40 @@ interface TimerApi {
   doReset: () => void
   skip: () => void
   setMode: (mode: TimerMode) => void
-  setTask: (task: { id?: string; title?: string; cat: WorkCat; ticketId?: string }) => void
-  setCat: (cat: WorkCat) => void
+  setTask: (task: { id?: string; title?: string; labelId?: string }) => void
+  setLabel: (labelId: string) => void
+  /** End a focus session now, keep the real minutes, start the break. */
+  finishEarly: () => void
 }
 
 const TimerContext = createContext<TimerApi | null>(null)
 
-/** A finished focus session: save it and fill the actual slot of the hour it mostly covered, if that slot is empty. */
-async function saveFocusSession(uid: string, t: ActiveTimer, endsAt: number, settings: UserDoc) {
-  const ms = modeMs('focus', settings.pomodoro)
-  const startMs = endsAt - ms
-  const cat = t.cat ?? 'other'
-  const date = dayKey(new Date(endsAt), settings.dayStartHour)
-  await addDoc(collection(db, 'users', uid, 'sessions'), {
-    date,
-    start: startMs,
-    end: endsAt,
-    minutes: settings.pomodoro.focus,
-    taskTitle: t.taskTitle || 'focus session',
-    cat,
-    ticketId: t.ticketId,
-  })
-  const hour = String(sessionHour(startMs, endsAt))
-  const dayRef = doc(db, 'users', uid, 'days', date)
-  const snap = await getDoc(dayRef)
+/** A finished focus session: save it and fill the tracked hour it mostly covered, if that hour is empty. */
+async function saveFocusSession(uid: string, t: ActiveTimer, endMs: number, workedMs: number, early: boolean, settings: UserDoc) {
+  const startMs = endMs - workedMs
+  const labelId = t.labelId ?? t.cat ?? 'other'
+  const date = dayKey(new Date(endMs), settings.dayStartHour)
+  const actualMin = wholeMinutes(workedMs)
+  void safeWrite(
+    () =>
+      addDoc(collection(db, 'users', uid, 'sessions'), {
+        date,
+        start: startMs,
+        end: endMs,
+        minutes: actualMin,
+        actualMin,
+        plannedMin: wholeMinutes(totalFor(t, settings.pomodoro)),
+        finishedEarly: early,
+        taskTitle: t.taskTitle || 'focus session',
+        labelId,
+        ...(t.taskId ? { taskId: t.taskId } : {}),
+      }),
+    "couldn't save that session.",
+  )
+  const hour = String(sessionHour(startMs, endMs))
+  const snap = await getDoc(doc(db, 'users', uid, 'days', date))
   const actual = (snap.data() as Partial<DayDoc> | undefined)?.actual ?? {}
-  if (!actual[hour]) {
-    await setDoc(dayRef, slotsPatch('actual', { [hour]: { cat, label: t.taskTitle } }), { merge: true })
-  }
+  if (!actual[hour]) await writeSlots(uid, date, { [hour]: { labelId, ...(t.taskTitle ? { label: t.taskTitle } : {}) } })
 }
 
 export function TimerProvider({ children }: { children: ReactNode }) {
@@ -79,9 +85,11 @@ export function TimerProvider({ children }: { children: ReactNode }) {
   const uid = user?.uid
 
   const commit = (next: ActiveTimer) => {
-    setLocal(next)
-    writeLocal(next)
-    if (uid) void safeWrite(() => updateDoc(doc(db, 'users', uid), { activeTimer: next }))
+    // Firestore rejects undefined fields
+    const clean = JSON.parse(JSON.stringify(next)) as ActiveTimer
+    setLocal(clean)
+    writeLocal(clean)
+    if (uid) void safeWrite(() => updateDoc(doc(db, 'users', uid), { activeTimer: clean }))
   }
 
   // Finish the timer when endsAt passes: on time, after a refresh, or after the laptop slept.
@@ -91,9 +99,13 @@ export function TimerProvider({ children }: { children: ReactNode }) {
     const finish = () => {
       if (Date.now() < endsAt || handled.current === endsAt) return
       handled.current = endsAt
-      if (Date.now() - endsAt < 60000) playChime()
-      if (timer.mode === 'focus') void safeWrite(() => saveFocusSession(uid, timer, endsAt, settings), "couldn't save that session.")
-      commit(advance(timer, pomo))
+      const onTime = Date.now() - endsAt < 60000
+      if (onTime && pomo.sound) playChime(pomo.volume)
+      const next = advance(timer, pomo)
+      if (timer.mode === 'focus') {
+        void safeWrite(() => saveFocusSession(uid, timer, endsAt, totalFor(timer, pomo), false, settings), "couldn't save that session.")
+        commit(onTime && pomo.autoStartBreaks ? start(next, Date.now(), pomo) : next)
+      } else commit(next)
     }
     const id = setTimeout(finish, Math.max(0, endsAt - Date.now()))
     const onWake = () => finish()
@@ -111,7 +123,7 @@ export function TimerProvider({ children }: { children: ReactNode }) {
   // Tab title shows the countdown while running.
   useEffect(() => {
     const endsAt = timer.endsAt
-    if (typeof endsAt !== 'number') return
+    if (typeof endsAt !== 'number' || !pomo.tabTitle) return
     const original = document.title
     const tick = () => {
       document.title = `${formatClock(endsAt - Date.now())} · ${timer.mode === 'focus' ? 'focus' : 'break'} · mc.`
@@ -122,7 +134,7 @@ export function TimerProvider({ children }: { children: ReactNode }) {
       clearInterval(id)
       document.title = original
     }
-  }, [timer.endsAt, timer.mode])
+  }, [timer.endsAt, timer.mode, pomo.tabTitle])
 
   const api: TimerApi = {
     timer,
@@ -132,8 +144,16 @@ export function TimerProvider({ children }: { children: ReactNode }) {
     doReset: () => commit(reset(timer)),
     skip: () => commit(advance(timer, pomo)),
     setMode: (mode) => commit({ ...reset(timer), mode }),
-    setTask: (task) => commit({ ...timer, taskId: task.id, taskTitle: task.title, cat: task.cat, ticketId: task.ticketId }),
-    setCat: (cat) => commit({ ...timer, cat }),
+    setTask: (task) => commit({ ...timer, taskId: task.id, taskTitle: task.title, labelId: task.labelId, cat: undefined }),
+    setLabel: (labelId) => commit({ ...timer, labelId, cat: undefined }),
+    finishEarly: () => {
+      if (!uid || timer.mode !== 'focus') return
+      const now = Date.now()
+      const worked = elapsedFor(timer, now, pomo)
+      handled.current = timer.endsAt ?? null
+      void safeWrite(() => saveFocusSession(uid, timer, now, worked, true, settings), "couldn't save that session.")
+      commit(start(advance(timer, pomo), now, pomo))
+    },
   }
 
   return <TimerContext.Provider value={api}>{children}</TimerContext.Provider>

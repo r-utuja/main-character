@@ -7,42 +7,19 @@ import { useAuth } from '../hooks/useAuth'
 import { useCollection } from '../hooks/useCollection'
 import { useNow } from '../hooks/useNow'
 import { useUserDoc } from '../hooks/useUserDoc'
-import { MONEY_CATS, MONEY_COLORS } from '../lib/defaults'
+import { LabelPicker } from '../components/labels/LabelPicker'
+import { useLabels } from '../hooks/useLabels'
 import { dayKey, formatTime, isoWeekRange, shiftKey } from '../lib/dates'
 import { db } from '../lib/firebase'
-import { budgetVerdict, categoryTotals, daysLeftInMonth, formatINR, monthGone, safeToSpend, spendNudge, sumAmounts } from '../lib/metrics'
+import { budgetVerdict, daysLeftInMonth, expenseLabelId, formatINR, labelTotals, monthGone, safeToSpend, spendNudge, sumAmounts } from '../lib/metrics'
 import { safeWrite } from '../lib/write'
 import type { Expense } from '../types'
-
-const colorOf = (cat: string) => MONEY_COLORS[cat] ?? '#8F87A0'
 
 function Sticker({ value, label, bg, rotate }: { value: string; label: string; bg: string; rotate: number }) {
   return (
     <div className="rounded-2xl px-4 py-3 flex flex-col gap-0.5 text-ink" style={{ background: bg, transform: `rotate(${rotate}deg)` }}>
       <span className="font-display text-[32px] font-extrabold tracking-[-0.03em] leading-none">{value}</span>
       <span className="text-xs font-semibold">{label}</span>
-    </div>
-  )
-}
-
-function CatButtons({ value, onPick }: { value: string; onPick: (c: string) => void }) {
-  return (
-    <div className="flex flex-wrap gap-1.5">
-      {MONEY_CATS.map((c) => {
-        const on = value === c
-        return (
-          <button
-            key={c}
-            type="button"
-            aria-pressed={on}
-            onClick={() => onPick(c)}
-            className={`min-h-[38px] px-[13px] rounded-full text-[12.5px] font-bold ${on ? 'text-ink' : 'bg-transparent text-text-soft border-[1.5px] border-line-strong'}`}
-            style={on ? { background: colorOf(c), border: `1.5px solid ${colorOf(c)}` } : undefined}
-          >
-            {c}
-          </button>
-        )
-      })}
     </div>
   )
 }
@@ -61,12 +38,16 @@ export default function Money() {
   const { items: expenses, loading } = useCollection<Omit<Expense, 'id'>>('expenses', [where('date', '>=', from)], from)
 
   const [amount, setAmount] = useState('')
-  const [pickedCat, setPickedCat] = useState<string | null>(null)
+  const [picked, setPicked] = useState<string | null>(null)
+  const labels = useLabels('money')
+  const money = (n: number) => formatINR(n, settings.currency)
+  const colorOf = (id: string) => labels.byId.get(id)?.color ?? '#8F87A0'
+  const nameOf = (id: string) => labels.byId.get(id)?.name ?? 'removed label'
   const [note, setNote] = useState('')
   const [editing, setEditing] = useState<Expense | null>(null)
 
   const sorted = [...expenses].sort((a, b) => b.ts - a.ts)
-  const cat = pickedCat ?? sorted[0]?.cat ?? MONEY_CATS[0]
+  const labelId = picked ?? (sorted[0] ? expenseLabelId(sorted[0]) : (labels.active[0]?.id ?? 'money-other'))
 
   const month = expenses.filter((e) => e.date >= monthStart && e.date <= today)
   const todayList = sorted.filter((e) => e.date === today)
@@ -78,9 +59,12 @@ export default function Money() {
   const gone = monthGone(today)
   const budget = settings.monthlyBudget
   const used = budget > 0 ? (spentMonth / budget) * 100 : 0
-  const totals = categoryTotals(month)
+  const totals = labelTotals(month)
   const nudge = spendNudge(totals)
-  const byCat = MONEY_CATS.map((c) => ({ cat: c, amount: totals[c] ?? 0 })).sort((a, b) => b.amount - a.amount)
+  const byCat = labels.all
+    .filter((l) => (!l.archived || (totals[l.id] ?? 0) > 0))
+    .map((l) => ({ id: l.id, amount: totals[l.id] ?? 0, budget: l.monthlyBudget ?? 0 }))
+    .sort((a, b) => b.amount - a.amount)
   const maxCat = Math.max(1, ...byCat.map((c) => c.amount))
   const stackBase = Math.max(budget, spentMonth, 1)
   const verdict = budgetVerdict(spentMonth, budget, gone)
@@ -88,7 +72,7 @@ export default function Money() {
   const add = () => {
     const n = parseInt(amount, 10)
     if (!n || !uid) return
-    const entry = { date: today, ts: new Date().getTime(), amount: n, cat, note: note.trim() }
+    const entry = { date: today, ts: new Date().getTime(), amount: n, labelId, note: note.trim() }
     setAmount('')
     setNote('')
     void safeWrite(() => addDoc(collection(db, 'users', uid, 'expenses'), entry))
@@ -102,12 +86,12 @@ export default function Money() {
       className="grid grid-cols-[46px_10px_minmax(0,1fr)_auto] gap-2.5 items-center min-h-[44px] w-full text-left bg-transparent border-0 border-b border-[#2E2A36] p-0 text-text"
     >
       <span className="font-mono text-xs text-muted">{formatTime(new Date(e.ts))}</span>
-      <span className="w-2.5 h-2.5 rounded-full" style={{ background: colorOf(e.cat) }} />
+      <span className="w-2.5 h-2.5 rounded-full" style={{ background: colorOf(expenseLabelId(e)) }} />
       <div className="flex flex-col gap-px min-w-0">
-        <span className="text-sm font-semibold truncate">{e.note || e.cat}</span>
-        <span className="text-[11.5px] text-muted">{e.cat}</span>
+        <span className="text-sm font-semibold truncate">{e.note || nameOf(expenseLabelId(e))}</span>
+        <span className="text-[11.5px] text-muted">{nameOf(expenseLabelId(e))}</span>
       </div>
-      <span className="font-display text-[17px] font-bold">{formatINR(e.amount)}</span>
+      <span className="font-display text-[17px] font-bold">{money(e.amount)}</span>
     </button>
   )
 
@@ -125,9 +109,9 @@ export default function Money() {
           </h1>
         </div>
         <div className="flex flex-wrap gap-3">
-          <Sticker value={formatINR(spentToday)} label="today" bg="#FFA36C" rotate={-2} />
-          <Sticker value={formatINR(spentWeek)} label="this week" bg="#B8A6FF" rotate={1.5} />
-          <Sticker value={budget > 0 ? formatINR(safeToSpend(budget, spentMonth, left)) : '–'} label="safe to spend / day" bg="#CDF56A" rotate={-1} />
+          <Sticker value={money(spentToday)} label="today" bg="#FFA36C" rotate={-2} />
+          <Sticker value={money(spentWeek)} label="this week" bg="#B8A6FF" rotate={1.5} />
+          <Sticker value={budget > 0 ? money(safeToSpend(budget, spentMonth, left)) : '–'} label="safe to spend / day" bg="#CDF56A" rotate={-1} />
         </div>
       </div>
 
@@ -139,14 +123,14 @@ export default function Money() {
             <div className="flex flex-wrap justify-between items-baseline gap-2">
               <span className="font-mono text-[11px] font-semibold tracking-[0.08em] text-muted">MONTHLY BUDGET</span>
               <span className="font-display text-xl font-bold">
-                {formatINR(spentMonth)} <span className="text-muted">of {formatINR(budget)}</span>
+                {money(spentMonth)} <span className="text-muted">of {money(budget)}</span>
               </span>
             </div>
             <div className="relative h-4 rounded-md bg-surface-2 overflow-hidden flex">
               {byCat
                 .filter((c) => c.amount > 0)
                 .map((c) => (
-                  <div key={c.cat} title={`${c.cat} ${formatINR(c.amount)}`} className="h-full" style={{ background: colorOf(c.cat), width: `${(c.amount / stackBase) * 100}%` }} />
+                  <div key={c.id} title={`${nameOf(c.id)} ${money(c.amount)}`} className="h-full" style={{ background: colorOf(c.id), width: `${(c.amount / stackBase) * 100}%` }} />
                 ))}
             </div>
             <div className="flex justify-between text-[12.5px] text-muted">
@@ -172,7 +156,7 @@ export default function Money() {
                     amount
                   </label>
                   <div className="flex items-center gap-2 bg-ink border-[1.5px] border-line-strong rounded-btn px-3.5 min-h-[60px]">
-                    <span className="font-display text-[30px] font-extrabold text-muted">₹</span>
+                    <span className="font-display text-[30px] font-extrabold text-muted">{settings.currency}</span>
                     <input
                       id="amt"
                       type="text"
@@ -185,8 +169,8 @@ export default function Money() {
                   </div>
                 </div>
                 <div className="flex flex-col gap-2">
-                  <span className="text-[12.5px] font-semibold text-muted">category</span>
-                  <CatButtons value={cat} onPick={setPickedCat} />
+                  <span className="text-[12.5px] font-semibold text-muted">label</span>
+                  <LabelPicker kind="money" value={labelId} onChange={setPicked} />
                 </div>
                 <div className="flex flex-col gap-1.5">
                   <label htmlFor="note" className="text-[12.5px] font-semibold text-muted">
@@ -209,22 +193,25 @@ export default function Money() {
 
             <section className="bg-surface border-[1.5px] border-line rounded-card px-5 py-[18px] flex flex-col gap-3.5">
               <div className="flex justify-between items-baseline">
-                <h2 className="m-0 font-display text-[22px] font-extrabold tracking-[-0.02em]">by category</h2>
+                <h2 className="m-0 font-display text-[22px] font-extrabold tracking-[-0.02em]">by label</h2>
                 <span className="font-mono text-[11px] text-muted">this month</span>
               </div>
               {byCat.map((c) => (
-                <div key={c.cat} className="grid grid-cols-[112px_minmax(0,1fr)_64px] gap-3 items-center">
-                  <span className="text-[13.5px] font-semibold">{c.cat}</span>
+                <div key={c.id} className="grid grid-cols-[112px_minmax(0,1fr)_auto] gap-3 items-center">
+                  <span className="text-[13.5px] font-semibold truncate">{nameOf(c.id)}</span>
                   <div className="h-3 rounded bg-surface-2 overflow-hidden">
-                    <div className="h-full rounded" style={{ width: `${(c.amount / maxCat) * 100}%`, background: colorOf(c.cat) }} />
+                    <div className="h-full rounded" style={{ width: `${Math.min(100, (c.amount / (c.budget || maxCat)) * 100)}%`, background: colorOf(c.id) }} />
                   </div>
-                  <span className="font-mono text-xs font-semibold text-right">{formatINR(c.amount)}</span>
+                  <span className="font-mono text-xs font-semibold text-right">
+                    {money(c.amount)}
+                    {c.budget > 0 && <span className="text-muted"> / {money(c.budget)}</span>}
+                  </span>
                 </div>
               ))}
               {nudge && (
                 <div className="flex flex-col gap-1 border-[1.5px] border-dashed border-college rounded-[14px] px-3.5 py-3 mt-1">
                   <span className="text-sm font-bold">
-                    {nudge.cat} is {Math.round(nudge.pct)}% of this month.
+                    {nameOf(nudge.labelId)} is {Math.round(nudge.pct)}% of this month.
                   </span>
                   <span className="text-[12.5px] leading-[1.4] text-muted">no judgement. want to try 2 no-spend days before the month ends?</span>
                 </div>
@@ -246,6 +233,7 @@ export default function Money() {
         <EditExpense
           key={editing.id}
           expense={editing}
+          symbol={settings.currency}
           onClose={() => setEditing(null)}
           onSave={(patch) => {
             if (uid) void safeWrite(() => updateDoc(doc(db, 'users', uid, 'expenses', editing.id), patch))
@@ -263,17 +251,19 @@ export default function Money() {
 
 function EditExpense({
   expense,
+  symbol,
   onClose,
   onSave,
   onDelete,
 }: {
+  symbol: string
   expense: Expense
   onClose: () => void
-  onSave: (patch: { amount: number; cat: string; note: string }) => void
+  onSave: (patch: { amount: number; labelId: string; note: string }) => void
   onDelete: () => void
 }) {
   const [amount, setAmount] = useState(String(expense.amount))
-  const [cat, setCat] = useState(expense.cat)
+  const [labelId, setLabelId] = useState(expenseLabelId(expense))
   const [note, setNote] = useState(expense.note)
   const [sure, setSure] = useState(false)
   const n = parseInt(amount, 10)
@@ -284,12 +274,12 @@ function EditExpense({
         className="flex flex-col gap-4"
         onSubmit={(e) => {
           e.preventDefault()
-          if (n) onSave({ amount: n, cat, note: note.trim() })
+          if (n) onSave({ amount: n, labelId, note: note.trim() })
         }}
       >
         <h2 className="m-0 font-display text-[22px] font-extrabold">edit entry</h2>
         <div className="flex items-center gap-2 bg-ink border-[1.5px] border-line-strong rounded-btn px-3.5 min-h-[56px]">
-          <span className="font-display text-[26px] font-extrabold text-muted">₹</span>
+          <span className="font-display text-[26px] font-extrabold text-muted">{symbol}</span>
           <input
             aria-label="amount"
             inputMode="numeric"
@@ -298,7 +288,7 @@ function EditExpense({
             className="flex-1 min-w-0 bg-transparent border-0 outline-none text-text font-display text-[28px] font-extrabold"
           />
         </div>
-        <CatButtons value={cat} onPick={setCat} />
+        <LabelPicker kind="money" value={labelId} onChange={setLabelId} />
         <input
           aria-label="note"
           value={note}

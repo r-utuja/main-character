@@ -6,15 +6,7 @@ import type { DayDoc, Slot } from '../types'
 import { useAuth } from './useAuth'
 
 export function emptyDay(): DayDoc {
-  return {
-    plan: {},
-    actual: {},
-    big3: [],
-    mvd: false,
-    mvdDone: [false, false, false],
-    habits: {},
-    journal: { win: '', lesson: '', tomorrow: '' },
-  }
+  return { actual: {}, mvd: false, habits: {} }
 }
 
 /** Live document for one day. A missing document is simply an empty day. */
@@ -44,23 +36,22 @@ export function useDay(date: string) {
   /** Merge any fields into the day doc (nested maps merge, arrays are replaced). */
   const patch = (data: Record<string, unknown>) => {
     if (!uid) return Promise.resolve(false)
-    return safeWrite(() => setDoc(doc(db, 'users', uid, 'days', date), data, { merge: true }))
+    return writeDay(uid, date, data)
   }
 
-  /** Set (or with null, clear) several slots of plan/actual at once. Keys are clock hours. */
-  const setSlots = (kind: 'plan' | 'actual', entries: Record<string, Slot | null>) => patch(slotsPatch(kind, entries))
+  const setSlots = (entries: Record<string, Slot | null>) => (uid ? writeSlots(uid, date, entries) : Promise.resolve(false))
 
   return { day, loading, patch, setSlots }
 }
 
-/** Write to any day (used to fill an actual slot or plan tomorrow without a live listener). */
+/** Write to any day without a live listener. */
 export function writeDay(uid: string, date: string, data: Record<string, unknown>) {
   return safeWrite(() => setDoc(doc(db, 'users', uid, 'days', date), data, { merge: true }))
 }
 
-/** Firestore merge payload that sets/clears slots. Keys are clock hours; null clears. */
-export function slotsPatch(kind: 'plan' | 'actual', entries: Record<string, Slot | null>) {
-  const value: Record<string, Slot | ReturnType<typeof deleteField>> = {}
-  for (const [hour, slot] of Object.entries(entries)) value[hour] = slot ?? deleteField()
-  return { [kind]: value }
+/** Set (or with null, clear) tracked hours. Keys are clock hours. Each slot is replaced whole, so old fields don't linger. */
+export function writeSlots(uid: string, date: string, entries: Record<string, Slot | null>) {
+  const actual = Object.fromEntries(Object.entries(entries).map(([hour, slot]) => [hour, slot ?? deleteField()]))
+  const mergeFields = Object.keys(entries).map((hour) => `actual.${hour}`)
+  return safeWrite(() => setDoc(doc(db, 'users', uid, 'days', date), { actual }, { mergeFields }))
 }

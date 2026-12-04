@@ -9,12 +9,6 @@ import type { DayDoc, Expense, Habit, MigrationStep, Session, Ticket, UserDoc } 
 
 const ALL_STEPS: MigrationStep[] = ['base', 'tasks', 'time', 'money']
 
-/**
- * A step is switched on in the same release that moves the app over to the new data,
- * so nothing written by an old screen in between gets left behind.
- */
-const READY_STEPS: MigrationStep[] = ['base', 'tasks']
-
 interface Write {
   path: [string, string]
   data: DocumentData
@@ -84,12 +78,12 @@ async function commit(uid: string, writes: Write[]) {
 async function migrate(uid: string) {
   const userRef = doc(db, 'users', uid)
   const cached = (await getDoc(userRef)).data() as Partial<UserDoc> | undefined
-  if ((cached?.schemaVersion ?? 1) >= 2 || READY_STEPS.every((s) => cached?.migrated?.[s])) return
+  if ((cached?.schemaVersion ?? 1) >= 2) return
 
   // Read from the server so a half-filled offline cache is never mistaken for the whole of your data.
   const user = ((await getDocFromServer(userRef)).data() ?? {}) as Partial<UserDoc>
   const done = { ...user.migrated }
-  for (const step of READY_STEPS) {
+  for (const step of ALL_STEPS) {
     if (done[step]) continue
     await commit(uid, await steps[step](uid, user))
     done[step] = true

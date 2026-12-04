@@ -54,7 +54,10 @@ export interface ActiveTimer {
   session: number // 1-4
   taskId?: string
   taskTitle?: string
-  ticketId?: string
+  labelId?: string
+  /** full length of the current run, fixed when it starts */
+  totalMs?: number
+  /** v1 */
   cat?: WorkCat
 }
 
@@ -92,11 +95,24 @@ export interface UserDoc {
 }
 
 export interface Slot {
-  cat: SlotCat
-  /** v2: activity label id. `label` below is the free-text note. */
+  /** activity label id. v1 slots only have `cat`. */
   labelId?: string
+  /** free-text note */
   label?: string
+  cat?: SlotCat
   ifThen?: string
+}
+
+export interface TinyTodo {
+  id: string
+  text: string
+  done: boolean
+}
+
+export interface Vibe {
+  mood?: number
+  energy?: number
+  word?: string
 }
 
 export interface Big3Task {
@@ -109,13 +125,20 @@ export interface Big3Task {
 }
 
 export interface DayDoc {
-  plan: Record<string, Slot>
   actual: Record<string, Slot>
-  big3: Big3Task[]
   mvd: boolean
-  mvdDone: boolean[]
+  /** ritual id -> how it was done */
   habits: Record<string, 'full' | 'tiny'>
-  journal: { win: string; lesson: string; tomorrow: string }
+  /** minimum viable day list; missing = prefilled from settings */
+  mvdTodos?: TinyTodo[]
+  vibe?: Vibe
+  prompts?: { q: string; a: string }[]
+  wins?: string[]
+  // v1 fields, kept in the database and no longer shown
+  plan?: Record<string, Slot>
+  big3?: Big3Task[]
+  mvdDone?: boolean[]
+  journal?: { win: string; lesson: string; tomorrow: string }
 }
 
 export interface Label {
@@ -129,6 +152,8 @@ export interface Label {
   isLeak?: boolean
   /** activity labels only, hours per week */
   weeklyTargetHours?: number
+  /** money labels only, per month */
+  monthlyBudget?: number
 }
 
 export interface Ritual {
@@ -209,8 +234,13 @@ export interface Session {
   start: number
   end: number
   minutes: number
+  plannedMin?: number
+  actualMin?: number
+  finishedEarly?: boolean
+  taskId?: string
   taskTitle: string
-  cat: WorkCat
+  /** v1 */
+  cat?: WorkCat
   ticketId?: string
 }
 
@@ -220,7 +250,8 @@ export interface Expense {
   date: string
   ts: number
   amount: number
-  cat: string
+  /** v1 */
+  cat?: string
   note: string
 }
 
@@ -232,9 +263,21 @@ export interface Parked {
 }
 
 export interface WeekDoc {
-  worked: string
-  didnt: string
-  change: string
+  highlightWinId?: string
+  // v1
+  worked?: string
+  didnt?: string
+  change?: string
+}
+
+export interface Capsule {
+  text: string
+  writtenAt: number
+  unlocksAt: number
+}
+
+export interface MonthDoc {
+  capsule?: Capsule
 }
 
 export type DayRow = Partial<DayDoc> & { id: string }

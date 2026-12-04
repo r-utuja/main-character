@@ -1,35 +1,37 @@
 import { Link } from 'react-router-dom'
-import { CAT_COLORS } from '../../lib/defaults'
-import type { WorkCat } from '../../types'
+import { useLabels } from '../../hooks/useLabels'
+import { hoursByLabel } from '../../lib/metrics'
+import type { DayDoc } from '../../types'
+import { Bar } from '../ui/Bar'
+import { cardTitleCls } from '../ui/formClasses'
 
-interface Props {
-  rows: { cat: WorkCat; spent: number; planned: number }[]
-}
+/** Hours tracked this week per activity label, against the optional weekly target. */
+export function WeekSnapshot({ days }: { days: Partial<DayDoc>[] }) {
+  const { all } = useLabels('activity')
+  const spent = hoursByLabel(days)
+  const rows = all.filter((l) => (spent[l.id] ?? 0) > 0 || (!l.archived && (l.weeklyTargetHours ?? 0) > 0))
+  const max = Math.max(1, ...rows.map((l) => spent[l.id] ?? 0))
 
-export function WeekSnapshot({ rows }: Props) {
   return (
-    <Link
-      to="/track"
-      className="flex flex-col gap-3 bg-surface border-[1.5px] border-line rounded-card px-5 py-[18px] no-underline text-text hover:text-text"
-    >
-      <div className="flex justify-between items-center">
-        <span className="font-mono text-[11px] font-semibold tracking-[0.08em] text-muted">THIS WEEK · SPENT / PLANNED</span>
-        <span className="text-[12.5px] font-bold text-lime">track →</span>
+    <section className="bg-surface border-[1.5px] border-line rounded-card px-5 py-[18px] flex flex-col gap-3">
+      <div className="flex justify-between items-baseline">
+        <h2 className={cardTitleCls}>this week</h2>
+        <Link to="/track" className="text-xs font-bold">
+          track →
+        </Link>
       </div>
-      {rows.map((r) => (
-        <div key={r.cat} className="grid grid-cols-[92px_minmax(0,1fr)_62px] gap-2.5 items-center">
-          <span className="text-[13px] font-semibold">{r.cat}</span>
-          <div className="h-2.5 rounded bg-surface-2 overflow-hidden">
-            <div
-              className="h-full rounded"
-              style={{ width: `${r.planned ? Math.min(100, Math.round((r.spent / r.planned) * 100)) : 0}%`, background: CAT_COLORS[r.cat] }}
-            />
+      {rows.length === 0 && <p className="m-0 text-sm text-muted">no hours logged yet. tap a cell above.</p>}
+      {rows.map((l) => {
+        const hours = spent[l.id] ?? 0
+        const target = l.weeklyTargetHours ?? 0
+        return (
+          <div key={l.id} className="grid grid-cols-[96px_minmax(0,1fr)_64px] gap-3 items-center">
+            <span className="text-[13px] font-semibold truncate">{l.name}</span>
+            <Bar value={hours / (target > 0 ? target : max)} color={l.color} />
+            <span className="font-mono text-[11px] font-semibold text-right">{target > 0 ? `${hours}/${target}h` : `${hours}h`}</span>
           </div>
-          <span className="font-mono text-[11.5px] font-semibold text-right">
-            {r.spent}/{r.planned}h
-          </span>
-        </div>
-      ))}
-    </Link>
+        )
+      })}
+    </section>
   )
 }

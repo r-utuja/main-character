@@ -10,14 +10,16 @@ import { byPriority } from '../lib/tasks-core'
 import { useNow } from '../hooks/useNow'
 import { useTimer } from '../hooks/useTimer'
 import { useUserDoc } from '../hooks/useUserDoc'
-import { CAT_COLORS, WORK_CATS } from '../lib/defaults'
+import { LabelPicker } from '../components/labels/LabelPicker'
+import { Button } from '../components/ui/Button'
+import { Modal } from '../components/ui/Modal'
 import { dayKey, formatTime } from '../lib/dates'
+import { countedSessions } from '../lib/metrics'
+import { setStatus } from '../lib/tasks'
 import { db } from '../lib/firebase'
-import { formatClock, modeMs } from '../lib/timer'
+import { formatClock, remainingFor, totalFor } from '../lib/timer'
 import { safeWrite } from '../lib/write'
-import type { Parked, Session, TimerMode, WorkCat } from '../types'
-
-const asCat = (labelId: string | undefined): WorkCat => WORK_CATS.find((c) => c === labelId) ?? 'other'
+import type { Parked, Session, Task, TimerMode } from '../types'
 
 const MODES: { mode: TimerMode; label: (m: number) => string }[] = [
   { mode: 'focus', label: (m) => `focus · ${m}` },
@@ -29,7 +31,9 @@ export default function Focus() {
   const { user } = useAuth()
   const { settings } = useUserDoc()
   const pomo = settings.pomodoro
-  const { timer, running, toggle, doReset, skip, setMode, setTask, setCat } = useTimer()
+  const { timer, running, toggle, doReset, skip, setMode, setTask, setLabel, finishEarly } = useTimer()
+  const [asking, setAsking] = useState<Task | null>(null)
+  const [confirmReset, setConfirmReset] = useState(false)
   const now = useNow(running ? 1000 : 60000)
   const today = dayKey(now, settings.dayStartHour)
   const { tasks } = useTasks()
@@ -46,7 +50,7 @@ export default function Focus() {
   const wanted = wantedId ? tasks.find((t) => t.id === wantedId) : undefined
   useEffect(() => {
     if (wanted && timer.taskId !== wanted.id && !running) {
-      setTask({ id: wanted.id, title: wanted.title, cat: asCat(wanted.labelId) })
+      setTask({ id: wanted.id, title: wanted.title, labelId: wanted.labelId ?? timer.labelId })
     }
     // run once the wanted task is known
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -66,8 +70,9 @@ export default function Focus() {
     return () => window.removeEventListener('keydown', onKey)
   })
 
-  const remaining = running && typeof timer.endsAt === 'number' ? Math.max(0, timer.endsAt - now.getTime()) : timer.remainingMs ?? modeMs(timer.mode, pomo)
-  const total = modeMs(timer.mode, pomo)
+  const total = totalFor(timer, pomo)
+  // the clock tick can be a moment stale right after start, so never show more than the full run
+  const remaining = Math.min(total, remainingFor(timer, now.getTime(), pomo))
   const pct = Math.round(Math.min(1, Math.max(0, 1 - remaining / total)) * 100)
   const paused = !running && typeof timer.remainingMs === 'number'
 
@@ -80,12 +85,22 @@ export default function Focus() {
     status = timer.mode === 'short' ? 'short break. stand up, water, stretch. no scrolling.' : 'long break. you earned this one.'
   }
 
-  const doneCount = sessions.length
-  const doneMin = sessions.reduce((s, x) => s + x.minutes, 0)
+  const counted = countedSessions(sessions, settings.pomodoroCountResetAt)
+  const doneCount = counted.length
+  const doneMin = counted.reduce((s, x) => s + x.minutes, 0)
   const goal = Math.max(1, pomo.dailyGoal)
-  const log = [...sessions].sort((a, b) => a.start - b.start)
   const openParked = parked.filter((p) => !p.cleared).sort((a, b) => a.createdAt - b.createdAt)
-  const cat = timer.cat ?? 'other'
+  const labelId = timer.labelId ?? timer.cat ?? 'other'
+
+  const doneEarly = () => {
+    const task = tasks.find((t) => t.id === timer.taskId && t.status !== 'done')
+    finishEarly()
+    if (task) setAsking(task)
+  }
+  const resetCount = () => {
+    setConfirmReset(false)
+    if (user) void safeWrite(() => updateDoc(doc(db, 'users', user.uid), { pomodoroCountResetAt: Date.now() }))
+  }
 
   const addPark = () => {
     const text = park.trim()
@@ -156,20 +171,11 @@ export default function Focus() {
             >
               {formatClock(remaining)}
             </span>
-            <div className="flex flex-col items-end gap-2.5 pb-2.5">
-              <div className="flex gap-2" role="img" aria-label={`Session ${timer.session} of ${pomo.longEvery}`}>
-                {Array.from({ length: pomo.longEvery }, (_, i) => i + 1).map((n) => (
-                  <span
-                    key={n}
-                    className="w-4 h-4 rounded-[4px] rotate-45"
-                    style={{ background: n < timer.session ? '#CDF56A' : n === timer.session ? '#B8A6FF' : '#3B3546' }}
-                  />
-                ))}
-              </div>
-              <span className="font-mono text-xs text-muted">
-                session {timer.session} of {pomo.longEvery}
-              </span>
-            </div>
+            {timer.mode === 'focus' && (running || paused) && (
+              <Button variant="ghost" onClick={doneEarly} className="mb-2.5">
+                done early
+              </Button>
+            )}
           </div>
 
           <div className="flex flex-col gap-2">
@@ -194,7 +200,7 @@ export default function Focus() {
                       key={t.id}
                       type="button"
                       aria-pressed={on}
-                      onClick={() => setTask({ id: t.id, title: t.title, cat: asCat(t.labelId) })}
+                      onClick={() => setTask({ id: t.id, title: t.title, labelId: t.labelId ?? timer.labelId })}
                       className={`min-h-[72px] text-left flex flex-col items-start justify-between gap-2 px-3.5 py-3 rounded-[14px] text-text ${
                         on ? 'bg-surface-2 border-2 border-lime' : 'bg-[#17151C] border-[1.5px] border-line'
                       }`}
@@ -208,23 +214,9 @@ export default function Focus() {
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="font-mono text-[11px] tracking-[0.08em] text-muted mr-1">LOGS AS</span>
-            {WORK_CATS.map((c) => {
-              const on = cat === c
-              return (
-                <button
-                  key={c}
-                  type="button"
-                  aria-pressed={on}
-                  onClick={() => setCat(c)}
-                  className={`min-h-[36px] px-[13px] rounded-full text-[12.5px] font-bold ${on ? 'text-ink' : 'bg-transparent text-text-soft border-[1.5px] border-line-strong'}`}
-                  style={on ? { background: CAT_COLORS[c], border: `1.5px solid ${CAT_COLORS[c]}` } : undefined}
-                >
-                  {c}
-                </button>
-              )
-            })}
+          <div className="flex flex-col gap-2">
+            <span className="font-mono text-[11px] tracking-[0.08em] text-muted">LOGS AS</span>
+            <LabelPicker kind="activity" value={labelId} onChange={setLabel} />
           </div>
 
           <div className="flex gap-3">
@@ -272,25 +264,12 @@ export default function Focus() {
                 <span key={i} className="flex-1 h-3 rounded-[3px]" style={{ background: i < doneCount ? '#CDF56A' : '#2A2631' }} />
               ))}
             </div>
-            <span className="text-[12.5px] text-muted">daily goal: {goal}. halfway gets you the streak.</span>
-          </section>
-
-          <section className="bg-surface border-[1.5px] border-line rounded-card px-5 py-[18px] flex flex-col gap-1">
-            <h2 className="m-0 mb-2 font-display text-[22px] font-extrabold tracking-[-0.02em]">session log</h2>
-            {log.length === 0 ? (
-              <p className="m-0 text-sm text-muted border-t border-[#2E2A36] pt-3">no sessions yet. the first one is the hardest.</p>
-            ) : (
-              log.map((l) => (
-                <div key={l.id} className="grid grid-cols-[96px_10px_minmax(0,1fr)] gap-2.5 items-center min-h-[42px] border-t border-[#2E2A36]">
-                  <span className="font-mono text-[11.5px] text-muted">
-                    {formatTime(new Date(l.start))} – {formatTime(new Date(l.end))}
-                  </span>
-                  <span className="w-2.5 h-2.5 rounded-full" style={{ background: CAT_COLORS[l.cat] }} />
-                  <span className="text-[13.5px] font-semibold">{l.taskTitle}</span>
-                </div>
-              ))
-            )}
-            <span className="text-xs text-muted mt-1.5">every session lands in your hour tracker automatically.</span>
+            <div className="flex justify-between items-center gap-3">
+              <span className="text-[12.5px] text-muted">daily goal: {goal}. every one counts.</span>
+              <button type="button" onClick={() => setConfirmReset(true)} className="min-h-[36px] px-2 bg-transparent border-0 text-xs font-bold text-muted underline">
+                reset
+              </button>
+            </div>
           </section>
 
           <section className="bg-surface border-[1.5px] border-line rounded-card px-5 py-[18px] flex flex-col gap-3">
@@ -334,6 +313,34 @@ export default function Focus() {
           </section>
         </div>
       </div>
+
+      <Modal open={asking !== null} onClose={() => setAsking(null)} title="mark the task done?">
+        <h2 className="m-0 mb-1 font-display text-[22px] font-extrabold">mark the task done?</h2>
+        <p className="mt-0 mb-4 text-sm text-text-soft">{asking?.title}</p>
+        <div className="flex gap-2">
+          <Button
+            onClick={() => {
+              if (user && asking) void setStatus(user.uid, asking, 'done')
+              setAsking(null)
+            }}
+          >
+            yes
+          </Button>
+          <Button variant="ghost" onClick={() => setAsking(null)}>
+            not yet
+          </Button>
+        </div>
+      </Modal>
+      <Modal open={confirmReset} onClose={() => setConfirmReset(false)} title="reset today’s count?">
+        <h2 className="m-0 mb-1 font-display text-[22px] font-extrabold">start the count again?</h2>
+        <p className="mt-0 mb-4 text-sm text-text-soft">your sessions stay saved. only this counter goes back to zero.</p>
+        <div className="flex gap-2">
+          <Button onClick={resetCount}>reset</Button>
+          <Button variant="ghost" onClick={() => setConfirmReset(false)}>
+            keep it
+          </Button>
+        </div>
+      </Modal>
     </>
   )
 }

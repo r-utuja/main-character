@@ -70,3 +70,33 @@ Where the spec was ambiguous, the simplest option matching the mockups was chose
 - A plan with to-dos is complete when all of them are done; one without uses its checkbox.
 - Weeks that start on Sunday take the ISO number of the Monday inside them.
 - Passed deadlines use a muted orange (`passed` colour).
+
+## v2, phase D: dashboard, minimum viable day, track
+
+- "this week" shows labels with hours or a weekly target; bars without a target are relative to the biggest one.
+- Minimum viable day hides the capture button (Ctrl+K still works) and the hero.
+- The tiny list is copied into the day on first edit, so changing the defaults never rewrites a past day.
+- A logged slot is replaced whole; clearing removes it.
+- Pattern card: "plan it for tomorrow" adds a day plan. A repeated leak wins over "behind target" (more than 40% short with 2 or fewer days left).
+- Track shows stickers for the two top non-leak labels. Peak focus hours use the last 14 days of sessions.
+
+## v2, phase E: pomodoro
+
+- "done early" shows while a focus session is running or paused. The break starts at once; the "mark the task done?" question sits on top of it.
+- Session minutes are real minutes (pauses excluded), at least 1.
+- Resetting the count only moves `pomodoroCountResetAt`.
+- Auto-start breaks only applies when the session ends while you are there (not after waking a laptop hours later).
+
+## v2, phase F: money
+
+- Archived money labels still show in "by label" for months that used them.
+- A label with its own budget fills its bar against that budget.
+
+## v2, phase G: review
+
+- Day wrapped is five cards; their optional answers are stored with the prompt answers.
+- The day's three prompts are the same all day until you shuffle.
+- Wins from to-dos are derived from `doneAt`, so nothing extra is written.
+- A week's wrapped opens on its last day; earlier weeks are always open.
+- Most productive day = non-leak tracked hours plus to-dos finished.
+- Parked thoughts stay on the today tab. Old journal lines show in the month view's day reader.

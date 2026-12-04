@@ -23,13 +23,13 @@ export function remainingFor(t: ActiveTimer, now: number, pomo: PomodoroSettings
 
 /** 0 to 1 progress through the current mode. */
 export function progressFor(t: ActiveTimer, now: number, pomo: PomodoroSettings): number {
-  const total = modeMs(t.mode, pomo)
+  const total = totalFor(t, pomo)
   return Math.min(1, Math.max(0, 1 - remainingFor(t, now, pomo) / total))
 }
 
 export function start(t: ActiveTimer, now: number, pomo: PomodoroSettings): ActiveTimer {
   const left = typeof t.remainingMs === 'number' ? t.remainingMs : modeMs(t.mode, pomo)
-  const next: ActiveTimer = { ...t, endsAt: now + left }
+  const next: ActiveTimer = { ...t, endsAt: now + left, totalMs: t.totalMs ?? modeMs(t.mode, pomo) }
   delete next.remainingMs
   return next
 }
@@ -46,7 +46,22 @@ export function reset(t: ActiveTimer): ActiveTimer {
   const next: ActiveTimer = { ...t }
   delete next.endsAt
   delete next.remainingMs
+  delete next.totalMs
   return next
+}
+
+/** Full length of the current run (settings may have changed since it started). */
+export function totalFor(t: ActiveTimer, pomo: PomodoroSettings): number {
+  return t.totalMs ?? modeMs(t.mode, pomo)
+}
+
+/** Real focused time so far, pauses excluded. */
+export function elapsedFor(t: ActiveTimer, now: number, pomo: PomodoroSettings): number {
+  return Math.max(0, totalFor(t, pomo) - remainingFor(t, now, pomo))
+}
+
+export function wholeMinutes(ms: number): number {
+  return Math.max(1, Math.round(ms / 60000))
 }
 
 /** Move on to the next mode without running: focus -> short/long break (long after every Nth session), break -> focus. */

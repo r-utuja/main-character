@@ -1,7 +1,9 @@
 import { Link } from 'react-router-dom'
+import { useUserDoc } from '../../hooks/useUserDoc'
 import { formatINR } from '../../lib/metrics'
 
 export function SpentToday({ total, count }: { total: number; count: number }) {
+  const { settings } = useUserDoc()
   return (
     <Link
       to="/money"
@@ -9,7 +11,7 @@ export function SpentToday({ total, count }: { total: number; count: number }) {
     >
       <div className="flex flex-col gap-1">
         <span className="font-mono text-[11px] tracking-[0.08em] text-muted">SPENT TODAY</span>
-        <span className="font-display text-[30px] font-extrabold tracking-[-0.03em]">{formatINR(total)}</span>
+        <span className="font-display text-[30px] font-extrabold tracking-[-0.03em]">{formatINR(total, settings.currency)}</span>
       </div>
       <span className="text-[13px] font-bold text-lime">
         {count} {count === 1 ? 'entry' : 'entries'} →

@@ -1,0 +1,128 @@
+import { useState } from 'react'
+import { documentId, where } from 'firebase/firestore'
+import { format, parseISO } from 'date-fns'
+import { useCollection } from '../../hooks/useCollection'
+import { useNow } from '../../hooks/useNow'
+import { useTasks } from '../../hooks/useTasks'
+import { useUserDoc } from '../../hooks/useUserDoc'
+import { planProgress, shiftPeriod } from '../../lib/plans-core'
+import { MOODS, monthCells, winsFor } from '../../lib/review-core'
+import type { DayDoc, MonthDoc, Plan } from '../../types'
+import { Card } from '../ui/Card'
+import { cardTitleCls, loadingCls } from '../ui/formClasses'
+import { Modal } from '../ui/Modal'
+import { Arrows } from './Arrows'
+import { Capsule } from './Capsule'
+
+export function Month({ today }: { today: string }) {
+  const { settings } = useUserDoc()
+  const now = useNow()
+  const thisMonth = today.slice(0, 7)
+  const [month, setMonth] = useState(thisMonth)
+  const [reading, setReading] = useState<string | null>(null)
+  const previous = shiftPeriod('month', month, -1)
+
+  const { items: days, loading } = useCollection<Partial<DayDoc>>('days', [where(documentId(), '>=', `${month}-01`), where(documentId(), '<=', `${month}-31`)], month)
+  const { items: plans } = useCollection<Omit<Plan, 'id'>>('plans')
+  const { items: months } = useCollection<MonthDoc>('months')
+  const { tasks } = useTasks()
+
+  const byDate = new Map(days.map((d) => [d.id, d]))
+  const monthPlans = plans.filter((p) => p.horizon === 'month' && p.period === month && !p.dropped)
+  const completed = monthPlans.filter((p) => planProgress(p, tasks).complete)
+  const capsuleOf = (m: string) => months.find((x) => x.id === m)?.capsule
+  const letter = capsuleOf(previous)
+
+  const day = reading ? byDate.get(reading) : undefined
+  const dayWins = reading ? winsFor(reading, tasks, day?.wins, settings.dayStartHour) : []
+
+  return (
+    <div className="flex flex-col gap-4">
+      <Arrows
+        title={format(parseISO(`${month}-01`), 'MMMM yyyy').toUpperCase()}
+        onEarlier={() => setMonth(previous)}
+        onLater={() => setMonth(shiftPeriod('month', month, 1))}
+        laterDisabled={month >= thisMonth}
+      />
+      {loading ? (
+        <p className={loadingCls}>LOADING…</p>
+      ) : (
+        <div className="grid gap-[22px] items-start [grid-template-columns:repeat(auto-fit,minmax(min(360px,100%),1fr))]">
+          <Card className="flex flex-col gap-3">
+            <h2 className={cardTitleCls}>mood mosaic</h2>
+            <div className="grid grid-cols-7 gap-1.5">
+              {monthCells(month, settings.weekStartsOn).map((key, i) => {
+                if (!key) return <span key={`blank-${i}`} />
+                const mood = byDate.get(key)?.vibe?.mood
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    disabled={key > today}
+                    aria-label={`${format(parseISO(key), 'd MMMM')}${mood ? `, mood ${mood} of 5` : ''}`}
+                    onClick={() => setReading(key)}
+                    className={`aspect-square rounded-lg font-mono text-xs font-semibold disabled:opacity-30 ${mood ? 'border-0 text-ink' : 'bg-transparent border-[1.5px] border-dashed border-line text-muted'}`}
+                    style={mood ? { background: MOODS[mood - 1] } : undefined}
+                  >
+                    {Number(key.slice(8))}
+                  </button>
+                )
+              })}
+            </div>
+            <span className="text-xs text-muted">tap a day to read it back.</span>
+          </Card>
+
+          <div className="flex flex-col gap-[22px]">
+            <Card className="flex flex-col gap-2">
+              <h2 className={cardTitleCls}>monthly plans completed</h2>
+              {completed.length === 0 ? (
+                <p className="m-0 text-sm text-muted">{monthPlans.length === 0 ? 'no monthly plans here.' : 'still cooking. no rush.'}</p>
+              ) : (
+                completed.map((p) => (
+                  <span key={p.id} className="text-sm font-semibold">
+                    {p.title}
+                  </span>
+                ))
+              )}
+            </Card>
+            {month === thisMonth && letter && now.getTime() >= letter.unlocksAt && (
+              <Card className="flex flex-col gap-2 border-2 border-lime">
+                <h2 className={cardTitleCls}>a letter from last month</h2>
+                <p className="m-0 text-[15px] whitespace-pre-wrap break-words">{letter.text}</p>
+              </Card>
+            )}
+            <Capsule key={month} month={month} current={month === thisMonth} capsule={capsuleOf(month)} now={now.getTime()} />
+          </div>
+        </div>
+      )}
+
+      <Modal open={reading !== null} onClose={() => setReading(null)} title="day review">
+        {reading && (
+          <div className="flex flex-col gap-3 max-h-[60vh] overflow-y-auto">
+            <h2 className={cardTitleCls}>{format(parseISO(reading), 'EEEE d MMMM').toLowerCase()}</h2>
+            {day?.vibe && (
+              <p className="m-0 text-sm">
+                mood {day.vibe.mood ?? '–'} · energy {day.vibe.energy ?? '–'}
+                {day.vibe.word ? ` · “${day.vibe.word}”` : ''}
+              </p>
+            )}
+            {(day?.prompts ?? []).map((p) => (
+              <div key={p.q} className="flex flex-col">
+                <span className="text-xs text-muted">{p.q}</span>
+                <span className="text-sm">{p.a}</span>
+              </div>
+            ))}
+            {day?.journal &&
+              [day.journal.win, day.journal.lesson, day.journal.tomorrow].filter(Boolean).map((line, i) => (
+                <span key={i} className="text-sm text-text-soft">
+                  {line}
+                </span>
+              ))}
+            {dayWins.length > 0 && <p className="m-0 text-sm">wins: {dayWins.map((w) => w.text).join(' · ')}</p>}
+            {!day?.vibe && !day?.prompts?.length && !day?.journal && dayWins.length === 0 && <p className="m-0 text-sm text-muted">nothing written that day. that’s fine.</p>}
+          </div>
+        )}
+      </Modal>
+    </div>
+  )
+}
