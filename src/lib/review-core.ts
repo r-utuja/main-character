@@ -1,60 +1,14 @@
 // Pure helpers for the review page.
 import { differenceInCalendarDays, getDaysInMonth, parseISO, startOfMonth, addMonths } from 'date-fns'
-import { dayKey, weekRange } from './dates'
-import type { Task } from '../types'
+import { weekRange } from './dates'
+import type { DayDoc } from '../types'
 
 export const MOODS = ['#8F87A0', '#9DB0FF', '#6FDCE3', '#CDF56A', '#FFE27A']
 
-export const SEED_PROMPTS = [
-  'what made you laugh today?',
-  'one thing you’d redo',
-  'best thing you ate',
-  'a song that fits today',
-  'who made your day easier?',
-  'what surprised you?',
-  'one small thing you’re proud of',
-  'what drained you?',
-  'what gave you energy?',
-  'if today was an episode, what’s the title?',
-  'something you noticed on the way',
-  'what did you learn by accident?',
-  'a moment you want to keep',
-  'what can wait until next week?',
-  'who do you want to text back?',
-  'the most main character thing you did',
-  'what felt easier than expected?',
-  'one thing you said no to',
-  'what are you curious about right now?',
-  'a tiny win nobody saw',
-  'what would make tomorrow nicer?',
-  'the weirdest part of today',
-  'what did your body ask for?',
-  'something you’re looking forward to',
-  'a thought that kept coming back',
-  'what did you do just for fun?',
-  'one kind thing, given or received',
-  'what colour was today, and why?',
-  'advice from today-you to tomorrow-you',
-  'what are you letting go of tonight?',
-]
-
-/** n different prompts from the deck, in random order. */
-export function pickPrompts(deck: string[], n = 3, random: () => number = Math.random): string[] {
-  const pool = [...deck]
-  const out: string[] = []
-  while (out.length < n && pool.length > 0) out.push(pool.splice(Math.floor(random() * pool.length), 1)[0])
-  return out
-}
-
-export interface Answer {
-  q: string
-  a: string
-}
-
-/** Replace the answer to one question; an empty answer removes it. */
-export function withAnswer(list: Answer[], q: string, a: string): Answer[] {
-  const rest = list.filter((x) => x.q !== q)
-  return a.trim() ? [...rest, { q, a: a.trim() }] : rest
+/** The mosaic colour for a score on any scale: 1 to 5 mood, 1 to 10 satisfaction. */
+export function moodColor(value: number, max = 5): string {
+  const i = Math.ceil((value / Math.max(1, max)) * MOODS.length) - 1
+  return MOODS[Math.max(0, Math.min(MOODS.length - 1, i))]
 }
 
 export interface Win {
@@ -62,12 +16,10 @@ export interface Win {
   text: string
 }
 
-/** To-dos finished that day drop in by themselves; the rest were added by hand. */
-export function winsFor(date: string, tasks: Pick<Task, 'id' | 'title' | 'status' | 'doneAt'>[], manual: string[] = [], dayStartHour = 0): Win[] {
-  const finished = tasks
-    .filter((t) => t.status === 'done' && t.doneAt !== undefined && dayKey(new Date(t.doneAt), dayStartHour) === date)
-    .map((t) => ({ id: `task:${t.id}`, text: t.title }))
-  return [...finished, ...manual.map((text, i) => ({ id: `day:${date}:${i}`, text }))]
+/** The wins written down for a day (plus any added by hand before v3). */
+export function writtenWins(date: string, day: Pick<DayDoc, 'review' | 'wins'> | undefined): Win[] {
+  const today = day?.review?.win?.trim()
+  return [...(today ? [{ id: `review:${date}`, text: today }] : []), ...(day?.wins ?? []).map((text, i) => ({ id: `day:${date}:${i}`, text }))]
 }
 
 /** Longest run of consecutive keys on which `done` is true. */

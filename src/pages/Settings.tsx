@@ -3,7 +3,7 @@ import { NavLink, Navigate, useParams } from 'react-router-dom'
 import { DataSection } from '../components/settings/DataSection'
 import { BoardSection, DaySection, MoneySection, PomodoroSection, ProfileSection } from '../components/settings/GeneralSections'
 import { LabelsSection } from '../components/settings/LabelsSection'
-import { AppearanceSection, MvdSection, ReviewSection, ShortcutsSection } from '../components/settings/MoreSections'
+import { AppearanceSection, MvdSection, ShortcutsSection } from '../components/settings/MoreSections'
 import { RitualsSection } from '../components/settings/RitualsSection'
 
 const SECTIONS: { id: string; name: string; Body: ComponentType }[] = [
@@ -15,7 +15,6 @@ const SECTIONS: { id: string; name: string; Body: ComponentType }[] = [
   { id: 'board', name: 'board', Body: BoardSection },
   { id: 'money', name: 'money', Body: MoneySection },
   { id: 'mvd', name: 'minimum viable day', Body: MvdSection },
-  { id: 'review', name: 'review', Body: ReviewSection },
   { id: 'appearance', name: 'appearance', Body: AppearanceSection },
   { id: 'data', name: 'data', Body: DataSection },
   { id: 'shortcuts', name: 'keyboard shortcuts', Body: ShortcutsSection },

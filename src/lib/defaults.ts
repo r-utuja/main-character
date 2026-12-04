@@ -14,8 +14,6 @@ export function defaultUserDoc(name: string, email: string): UserDoc {
     currency: '₹',
     monthlyBudget: 10000,
     mvdRitualIds: null,
-    promptDeck: null,
-    dayWrapped: true,
     appearance: { accent: '#CDF56A', dotGrid: true, reduceMotion: false, compact: false },
     activeTimer: null,
   }

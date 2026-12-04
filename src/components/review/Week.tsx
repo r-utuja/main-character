@@ -12,7 +12,7 @@ import { expenseLabelId, labelTotals, peakWindowStart } from '../../lib/metrics'
 import { minutesByLabel, pieTotals, toHours } from '../../lib/timeline'
 import { useEntries } from '../../hooks/useEntries'
 import { periodFor } from '../../lib/plans-core'
-import { bestKey, longestRun, weekWrappedOpen, winsFor } from '../../lib/review-core'
+import { bestKey, longestRun, weekWrappedOpen, writtenWins } from '../../lib/review-core'
 import { appliesOn } from '../../lib/rituals-core'
 import { safeWrite } from '../../lib/write'
 import type { DayDoc, Expense, Ritual, Session, WeekDoc } from '../../types'
@@ -48,7 +48,7 @@ export function Week({ today }: { today: string }) {
   const isLeak = (id: string) => !!activity.byId.get(id)?.isLeak
   const top = slices.find((s) => s.labelId && !isLeak(s.labelId))
   const peak = peakWindowStart(sessions)
-  const wins = keys.flatMap((k) => winsFor(k, tasks, byDate.get(k)?.wins, settings.dayStartHour))
+  const wins = keys.flatMap((k) => writtenWins(k, byDate.get(k)))
   const productive = bestKey(keys, (k) => {
     const mine = entries.filter((e) => e.date === k && !isLeak(e.labelId ?? ''))
     const hours = Object.values(minutesByLabel(mine, settings.dayStartHour)).reduce((s, m) => s + m, 0) / 60
@@ -75,11 +75,11 @@ export function Week({ today }: { today: string }) {
     { title: 'most productive day', big: productive ? format(parseISO(productive), 'EEEE').toLowerCase() : 'any of them', sub: 'tracked hours plus to-dos finished', bg: '#CDF56A' },
     { title: 'longest ritual streak', big: streak?.run ? `${streak.run} in a row` : 'fresh start', sub: streak?.run ? streak.name : 'next week is a clean slate', bg: '#FF8FB8' },
     { title: 'top money label', big: spend ? (money.byId.get(spend[0])?.name ?? 'no label') : 'nothing spent', sub: spend ? `${settings.currency}${Math.round(spend[1]).toLocaleString('en-IN')}` : undefined, bg: '#FFA36C' },
-    { title: 'wins', big: `${wins.length} in the jar`, sub: wins.slice(-4).map((w) => w.text).join('\n') || undefined, bg: '#FFE27A' },
+    { title: 'wins', big: `${wins.length} written down`, sub: wins.slice(-4).map((w) => w.text).join('\n') || undefined, bg: '#FFE27A' },
     {
       title: 'your main character moment',
       big: highlight?.text ?? 'pick one',
-      sub: wins.length === 0 ? 'no wins to pick from yet.' : undefined,
+      sub: wins.length === 0 ? 'write a win on the today tab and pick it here.' : undefined,
       bg: '#CDF56A',
       extra: (
         <div className="flex flex-wrap gap-2">

@@ -1,11 +1,8 @@
 import { useCollection } from '../../hooks/useCollection'
 import { PALETTE } from '../../lib/palette'
-import { SEED_PROMPTS } from '../../lib/review-core'
 import type { Ritual } from '../../types'
-import { Button } from '../ui/Button'
 import { ToggleSetting } from './controls'
 import { SettingCard } from './fields'
-import { StringList } from './StringList'
 import { Toggle } from './Toggle'
 import { useSettings } from './useSettings'
 
@@ -35,42 +32,6 @@ export function MvdSection() {
                 />
               </div>
             ))}
-          </>
-        )}
-      </SettingCard>
-    </>
-  )
-}
-
-export function ReviewSection() {
-  const { settings, save } = useSettings()
-  return (
-    <>
-      <ToggleSetting title="day wrapped" hint="the click-through cards on the today review." field="dayWrapped" value={settings.dayWrapped} />
-      <SettingCard title="prompt deck" hint="three are drawn each day.">
-        {(saved) => (
-          <>
-            <StringList
-              items={settings.promptDeck ?? SEED_PROMPTS}
-              itemName="prompt"
-              placeholder="new prompt"
-              onChange={(promptDeck) => {
-                save({ promptDeck })
-                saved()
-              }}
-            />
-            {settings.promptDeck && (
-              <Button
-                variant="ghost"
-                className="self-start"
-                onClick={() => {
-                  save({ promptDeck: null })
-                  saved()
-                }}
-              >
-                back to the starter deck
-              </Button>
-            )}
           </>
         )}
       </SettingCard>

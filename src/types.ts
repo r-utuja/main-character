@@ -124,8 +124,6 @@ export interface UserDoc {
   mvdTodos?: string[]
   /** null = every ritual shows on a minimum viable day */
   mvdRitualIds: string[] | null
-  promptDeck: string[] | null
-  dayWrapped: boolean
   appearance: Appearance
   /** 2 once every v2 migration step has run. */
   schemaVersion?: number

@@ -1,28 +1,21 @@
 import { describe, expect, it } from 'vitest'
-import { bestKey, capsuleUnlocksAt, countdownText, longestRun, monthCells, pickPrompts, SEED_PROMPTS, weekWrappedOpen, winsFor, withAnswer } from './review-core'
+import { bestKey, capsuleUnlocksAt, countdownText, longestRun, moodColor, MOODS, monthCells, weekWrappedOpen, writtenWins } from './review-core'
 
-describe('prompts', () => {
-  it('picks different prompts and copes with a small deck', () => {
-    expect(SEED_PROMPTS).toHaveLength(30)
-    expect(new Set(pickPrompts(SEED_PROMPTS, 3, () => 0)).size).toBe(3)
-    expect(pickPrompts(['a'], 3)).toEqual(['a'])
-    expect(pickPrompts([], 3)).toEqual([])
+describe('wins and colours', () => {
+  it('reads the written win and older hand-added ones', () => {
+    expect(writtenWins('2026-12-04', { review: { win: ' shipped ' }, wins: ['slept'] })).toEqual([
+      { id: 'review:2026-12-04', text: 'shipped' },
+      { id: 'day:2026-12-04:0', text: 'slept' },
+    ])
+    expect(writtenWins('2026-12-04', undefined)).toEqual([])
+    expect(writtenWins('2026-12-04', { review: { win: '  ' } })).toEqual([])
   })
-  it('replaces or removes an answer', () => {
-    expect(withAnswer([{ q: 'a', a: '1' }], 'a', ' 2 ')).toEqual([{ q: 'a', a: '2' }])
-    expect(withAnswer([{ q: 'a', a: '1' }], 'a', '')).toEqual([])
-  })
-})
-
-describe('wins', () => {
-  it('collects the day’s finished to-dos and hand-added wins', () => {
-    const at = new Date(2026, 11, 4, 15).getTime()
-    const tasks = [
-      { id: 't', title: 'ship it', status: 'done' as const, doneAt: at },
-      { id: 'u', title: 'not yet', status: 'todo' as const },
-    ]
-    expect(winsFor('2026-12-04', tasks, ['slept']).map((w) => w.id)).toEqual(['task:t', 'day:2026-12-04:0'])
-    expect(winsFor('2026-12-03', tasks)).toEqual([])
+  it('spreads both scales over the same colours', () => {
+    expect(moodColor(1)).toBe(MOODS[0])
+    expect(moodColor(5)).toBe(MOODS[4])
+    expect(moodColor(10, 10)).toBe(MOODS[4])
+    expect(moodColor(1, 10)).toBe(MOODS[0])
+    expect(moodColor(3, 0)).toBe(MOODS[4])
   })
 })
 

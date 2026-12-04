@@ -8,7 +8,8 @@ import { useUserDoc } from '../../hooks/useUserDoc'
 import { useGoals } from '../../hooks/useGoals'
 import { goalProgress } from '../../lib/goals-core'
 import { shiftPeriod } from '../../lib/plans-core'
-import { MOODS, monthCells, winsFor } from '../../lib/review-core'
+import { moodColor, monthCells, writtenWins } from '../../lib/review-core'
+import { Segmented } from '../ui/Segmented'
 import type { DayDoc, MonthDoc } from '../../types'
 import { Card } from '../ui/Card'
 import { cardTitleCls, loadingCls } from '../ui/formClasses'
@@ -22,6 +23,7 @@ export function Month({ today }: { today: string }) {
   const thisMonth = today.slice(0, 7)
   const [month, setMonth] = useState(thisMonth)
   const [reading, setReading] = useState<string | null>(null)
+  const [colorBy, setColorBy] = useState<'mood' | 'satisfaction'>('mood')
   const previous = shiftPeriod('month', month, -1)
 
   const { items: days, loading } = useCollection<Partial<DayDoc>>('days', [where(documentId(), '>=', `${month}-01`), where(documentId(), '<=', `${month}-31`)], month)
@@ -36,7 +38,12 @@ export function Month({ today }: { today: string }) {
   const letter = capsuleOf(previous)
 
   const day = reading ? byDate.get(reading) : undefined
-  const dayWins = reading ? winsFor(reading, tasks, day?.wins, settings.dayStartHour) : []
+  const dayWins = reading ? writtenWins(reading, day) : []
+  const written = [
+    ['learned', day?.review?.learned],
+    ["what's next", day?.review?.next],
+  ].filter((x): x is [string, string] => !!x[1])
+  const empty = !day?.vibe && !day?.satisfaction && !day?.prompts?.length && !day?.journal && dayWins.length === 0 && written.length === 0
 
   return (
     <div className="flex flex-col gap-4">
@@ -51,20 +58,32 @@ export function Month({ today }: { today: string }) {
       ) : (
         <div className="grid gap-[22px] items-start [grid-template-columns:repeat(auto-fit,minmax(min(360px,100%),1fr))]">
           <Card className="flex flex-col gap-3">
-            <h2 className={cardTitleCls}>mood mosaic</h2>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className={cardTitleCls}>mood mosaic</h2>
+              <Segmented
+                label="Colour by"
+                value={colorBy}
+                onChange={setColorBy}
+                options={[
+                  { value: 'mood', label: 'mood' },
+                  { value: 'satisfaction', label: 'satisfaction' },
+                ]}
+              />
+            </div>
             <div className="grid grid-cols-7 gap-1.5">
               {monthCells(month, settings.weekStartsOn).map((key, i) => {
                 if (!key) return <span key={`blank-${i}`} />
-                const mood = byDate.get(key)?.vibe?.mood
+                const max = colorBy === 'mood' ? 5 : 10
+                const score = colorBy === 'mood' ? byDate.get(key)?.vibe?.mood : byDate.get(key)?.satisfaction
                 return (
                   <button
                     key={key}
                     type="button"
                     disabled={key > today}
-                    aria-label={`${format(parseISO(key), 'd MMMM')}${mood ? `, mood ${mood} of 5` : ''}`}
+                    aria-label={`${format(parseISO(key), 'd MMMM')}${score ? `, ${colorBy} ${score} of ${max}` : ''}`}
                     onClick={() => setReading(key)}
-                    className={`aspect-square rounded-lg font-mono text-xs font-semibold disabled:opacity-30 ${mood ? 'border-0 text-ink' : 'bg-transparent border-[1.5px] border-dashed border-line text-muted'}`}
-                    style={mood ? { background: MOODS[mood - 1] } : undefined}
+                    className={`aspect-square rounded-lg font-mono text-xs font-semibold disabled:opacity-30 ${score ? 'border-0 text-ink' : 'bg-transparent border-[1.5px] border-dashed border-line text-muted'}`}
+                    style={score ? { background: moodColor(score, max) } : undefined}
                   >
                     {Number(key.slice(8))}
                   </button>
@@ -108,6 +127,13 @@ export function Month({ today }: { today: string }) {
                 {day.vibe.word ? ` · “${day.vibe.word}”` : ''}
               </p>
             )}
+            {day?.satisfaction && <p className="m-0 text-sm">satisfaction {day.satisfaction} of 10</p>}
+            {written.map(([q, a]) => (
+              <div key={q} className="flex flex-col">
+                <span className="text-xs text-muted">{q}</span>
+                <span className="text-sm break-words">{a}</span>
+              </div>
+            ))}
             {(day?.prompts ?? []).map((p) => (
               <div key={p.q} className="flex flex-col">
                 <span className="text-xs text-muted">{p.q}</span>
@@ -121,7 +147,7 @@ export function Month({ today }: { today: string }) {
                 </span>
               ))}
             {dayWins.length > 0 && <p className="m-0 text-sm">wins: {dayWins.map((w) => w.text).join(' · ')}</p>}
-            {!day?.vibe && !day?.prompts?.length && !day?.journal && dayWins.length === 0 && <p className="m-0 text-sm text-muted">nothing written that day. that’s fine.</p>}
+            {empty && <p className="m-0 text-sm text-muted">nothing written that day. that’s fine.</p>}
           </div>
         )}
       </Modal>

@@ -141,3 +141,11 @@ Where the spec was ambiguous, the simplest option matching the mockups was chose
 - A new milestone's deadline is its week's end; a new goal's is the month's end.
 - Deleting a goal removes its milestones; you choose whether its to-dos go too. Deleting a milestone keeps its to-dos under the goal ("not in a milestone").
 - A to-do's "day" is separate from its deadline.
+
+## v3, phase E: review
+
+- The today tab is one column. "add to to-do" sits on "what's next"; parked thoughts have add to to-do, done and delete.
+- Turning a parked thought into a to-do marks it done.
+- Wins are the ones you wrote ("a win from today", plus any added by hand before v3). Finished to-dos no longer count as wins.
+- Satisfaction (1–10) is spread over the same five colours in the month mosaic.
+- Old prompt answers and journal lines stay readable in the month's day reader. Stored prompt deck settings are ignored.
