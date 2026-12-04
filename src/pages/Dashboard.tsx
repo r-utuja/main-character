@@ -23,7 +23,10 @@ import { useUserDoc } from '../hooks/useUserDoc'
 import { dayEndsAt, dayKey, formatDuration, formatTime, hourOrder, isoWeekRange, lastKeys, shiftKey } from '../lib/dates'
 import { freeHoursLeft, habitStreak, hoursSpent, loadCheck, missedYesterday, planBlocks, sprintDay, sprintPoints, type HabitDay } from '../lib/metrics'
 import { SpentToday } from '../components/dashboard/SpentToday'
-import type { Big3Task, DayDoc, Expense, Habit, Sprint, Ticket } from '../types'
+import { useLabels } from '../hooks/useLabels'
+import { weeklyTargets } from '../lib/labels-core'
+import { appliesOn } from '../lib/rituals-core'
+import type { Big3Task, DayDoc, Expense, Ritual, Sprint, Ticket } from '../types'
 
 const WEEK_CATS = ['college', 'placement', 'exploration', 'startup'] as const
 
@@ -42,7 +45,8 @@ export default function Dashboard() {
     [where(documentId(), '>=', histFrom), where(documentId(), '<=', today)],
     histFrom + today,
   )
-  const { items: allHabits } = useCollection<Omit<Habit, 'id'>>('habits')
+  const { items: allHabits } = useCollection<Omit<Ritual, 'id'>>('rituals')
+  const { all: activityLabels } = useLabels('activity')
   const { items: tickets } = useCollection<Omit<Ticket, 'id'>>('tickets')
   const { items: sprints } = useCollection<Omit<Sprint, 'id'>>('sprints')
   const { user } = useAuth()
@@ -75,21 +79,24 @@ export default function Dashboard() {
   const load = loadCheck(day.big3, settings.realityFactor, freeHoursLeft(day.plan, order, nowHour, now.getMinutes()))
 
   const habits = allHabits
-    .filter((h) => !h.archived)
+    .filter((h) => !h.archived && appliesOn(h, today))
     .sort((a, b) => a.order - b.order)
-    .slice(0, 6)
-  const rituals: RitualView[] = habits.map((habit) => ({
-    habit,
-    done: !!day.habits[habit.id],
-    streak: habitStreak(habit.id, getDay),
-    missed: missedYesterday(habit.id, getDay),
-  }))
+  const rituals: RitualView[] = habits.map((habit) => {
+    const scheduled = (offset: number) => appliesOn(habit, shiftKey(today, -offset))
+    return {
+      habit,
+      done: !!day.habits[habit.id],
+      streak: habitStreak(habit.id, getDay, scheduled),
+      missed: missedYesterday(habit.id, getDay, scheduled),
+    }
+  })
 
   const week = isoWeekRange(today)
   const weekDays = lastKeys(today, 7)
     .filter((k) => k >= week.start)
     .map((k) => byDate.get(k) ?? {})
-  const weekRows = WEEK_CATS.map((cat) => ({ cat, spent: hoursSpent(weekDays, cat), planned: settings.weeklyBudgetHours[cat] ?? 0 }))
+  const targets = weeklyTargets(activityLabels)
+  const weekRows = WEEK_CATS.map((cat) => ({ cat, spent: hoursSpent(weekDays, cat), planned: targets[cat] }))
 
   const left = dayEndsAt(today, start).getTime() - now.getTime()
   const resets = `${String(start).padStart(2, '0')}:00`
@@ -101,7 +108,7 @@ export default function Dashboard() {
     next[i] = !next[i]
     void patch({ mvdDone: next })
   }
-  const toggleHabit = (habit: Habit, done: boolean) =>
+  const toggleHabit = (habit: Ritual, done: boolean) =>
     void patch({ habits: { [habit.id]: done ? (day.mvd ? 'tiny' : 'full') : deleteField() } })
 
   return (

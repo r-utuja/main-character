@@ -1,4 +1,4 @@
-import type { Habit, SlotCat, UserDoc, WorkCat } from '../types'
+import type { SlotCat, UserDoc, WorkCat } from '../types'
 
 export const WORK_CATS: WorkCat[] = ['college', 'placement', 'exploration', 'startup', 'other']
 export const SLOT_CATS: SlotCat[] = [...WORK_CATS, 'sleep', 'leak']
@@ -40,14 +40,6 @@ export function defaultUserDoc(name: string, email: string): UserDoc {
     activeTimer: null,
   }
 }
-
-export const STARTER_HABITS: Omit<Habit, 'id'>[] = [
-  { name: 'move', icon: 'move', color: '#CDF56A', tiny: '10-min walk', order: 0, archived: false },
-  { name: 'breathe', icon: 'breathe', color: '#B8A6FF', tiny: '3 breaths', order: 1, archived: false },
-  { name: 'piano', icon: 'piano', color: '#FF8FB8', tiny: '1 song', order: 2, archived: false },
-  { name: 'language', icon: 'language', color: '#86CBFF', tiny: '5 words', order: 3, archived: false },
-  { name: 'read', icon: 'read', color: '#FFA36C', tiny: '1 page', order: 4, archived: false },
-]
 
 export const MONEY_COLORS: Record<string, string> = {
   'food & cafés': '#FFA36C',

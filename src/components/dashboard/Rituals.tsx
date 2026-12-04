@@ -1,22 +1,8 @@
-import type { ReactNode } from 'react'
-import type { Habit } from '../../types'
-
-const P = { width: 22, height: 22, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2.2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true } as const
-
-const ICONS: Record<string, ReactNode> = {
-  move: <svg {...P}><path d="M6.5 7v10M17.5 7v10M3.5 9.5v5M20.5 9.5v5M6.5 12h11" /></svg>,
-  breathe: <svg {...P}><path d="M3 9h11a3 3 0 1 0-3-3M3 15h14a3 3 0 1 1-3 3M3 12h7" /></svg>,
-  piano: <svg {...P}><rect x="3" y="5" width="18" height="14" rx="2.5" /><path d="M8 5v8M12 5v8M16 5v8M8 13v6M12 13v6M16 13v6" /></svg>,
-  language: <svg {...P}><path d="M4 5h16v11H10l-5 4v-4H4z" /><path d="M9.5 13l2.5-5.5 2.5 5.5M10.4 11h3.2" /></svg>,
-  read: <svg {...P}><path d="M12 6.5C10 5 7 4.5 3.5 5v13c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5zM12 6.5v13" /></svg>,
-}
-
-export function HabitIcon({ icon }: { icon: string }) {
-  return ICONS[icon] ?? <svg {...P}><circle cx="12" cy="12" r="7" /></svg>
-}
+import type { Ritual } from '../../types'
+import { RitualIcon } from '../rituals/RitualIcon'
 
 export interface RitualView {
-  habit: Habit
+  habit: Ritual
   done: boolean
   streak: number
   missed: boolean
@@ -25,7 +11,7 @@ export interface RitualView {
 interface Props {
   mvd: boolean
   rituals: RitualView[]
-  onToggle: (habit: Habit, done: boolean) => void
+  onToggle: (habit: Ritual, done: boolean) => void
 }
 
 export function Rituals({ mvd, rituals, onToggle }: Props) {
@@ -36,7 +22,7 @@ export function Rituals({ mvd, rituals, onToggle }: Props) {
         <span className="font-mono text-[11px] text-muted">{mvd ? 'tiny versions count' : 'never miss twice'}</span>
       </div>
       {rituals.length === 0 ? (
-        <p className="m-0 px-1 text-sm text-muted">no rituals yet. add some in settings.</p>
+        <p className="m-0 px-1 text-sm text-muted">nothing on for today. rituals live in settings.</p>
       ) : (
         <div className="grid gap-1 [grid-template-columns:repeat(auto-fit,minmax(62px,1fr))]">
           {rituals.map(({ habit, done, streak, missed }) => {
@@ -68,7 +54,7 @@ export function Rituals({ mvd, rituals, onToggle }: Props) {
                   className="w-[54px] h-[54px] rounded-full box-border flex items-center justify-center p-0"
                   style={btn}
                 >
-                  <HabitIcon icon={habit.icon} />
+                  <RitualIcon icon={habit.icon} />
                 </button>
                 <span className="text-xs font-semibold">{habit.name}</span>
                 <span className={`font-mono text-[10.5px] ${subCls}`}>{sub}</span>

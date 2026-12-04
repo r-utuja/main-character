@@ -38,3 +38,18 @@ Where the spec was ambiguous, the simplest option matching the mockups was chose
 - **Habit icons** are the five starter icons plus a plain dot for new habits.
 - **Capture expense** parses a leading number ("120 chai"); category defaults to "other".
 - **Not done in this pass**: the Lighthouse check and the live deploy need your Firebase project and Vercel account. The Timeline tab and month view are v2 per the spec.
+
+## v2, phase A: labels, rituals, migration, settings shell
+
+- **Migration runs in steps** (`base`, `tasks`, `time`, `money`), recorded in `users/{uid}.migrated`. A step is switched on (`READY_STEPS` in `src/lib/migrate.ts`) in the same phase that moves the screens to the new data, so nothing saved on an old screen in between is left behind. `schemaVersion: 2` and the "moved you to v2" toast arrive when all four have run. Phase A runs `base` only (labels + rituals).
+- **Migration reads from the server**, never a possibly partial offline cache. Offline, it waits for the next sign-in. It only creates missing documents, so running it twice is safe.
+- **Fixed seed ids**: activity label ids equal the old category names; money and priority ids are `money-*` and `priority-*`. Rituals keep the habit's id, so past ticks and streaks carry over.
+- **New accounts** no longer get a `habits` collection; the migration seeds the 5 starter rituals directly, and no weekly targets (less pressure).
+- **Weekly hour targets** are copied from the old weekly budgets onto the activity labels. The old Dashboard, Track and Review read them from there; 0 means no target.
+- **Seed colours**: sleep is periwinkle (the old surface colour fails contrast with ink) and leak is peach. Priorities use tangerine, butter, sky and grey violet (no red). Custom dark colours get light text.
+- **Palette** has 13 swatches (the 12 or so asked for, plus periwinkle for sleep).
+- **Removing** a label or ritual that is in use archives it; an unused one is deleted. If usage can't be checked (offline), it is archived. Archived items can be restored in settings.
+- **Rituals** only show on their weekdays; off days never count as misses. At least one weekday stays selected. The dashboard no longer caps rituals at 6.
+- **Settings sections** appear as their features exist. Sprint, WIP and reality factor settings stay until those features are removed; profile, appearance, review and shortcuts arrive in phase H.
+- **"try the picker"** card under settings → labels is temporary, so the picker can be checked before to-dos use it. Remove in phase H.
+- **Old screens still use fixed categories** (and their colours) until phases B to F switch them to labels.

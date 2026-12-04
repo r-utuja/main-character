@@ -2,6 +2,7 @@
 export interface ToastMsg {
   id: number
   text: string
+  tick?: boolean
 }
 
 type Listener = (toasts: ToastMsg[]) => void
@@ -14,9 +15,9 @@ function emit() {
   listeners.forEach((l) => l(toasts))
 }
 
-export function toast(text: string) {
+export function toast(text: string, tick = false) {
   const id = nextId++
-  toasts = [...toasts, { id, text }]
+  toasts = [...toasts, { id, text, tick }]
   emit()
   setTimeout(() => dismissToast(id), 4000)
 }

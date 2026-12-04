@@ -8,6 +8,7 @@ import { Segmented } from '../components/ui/Segmented'
 import { useAuth } from '../hooks/useAuth'
 import { useCollection } from '../hooks/useCollection'
 import { slotsPatch, writeDay } from '../hooks/useDay'
+import { useLabels } from '../hooks/useLabels'
 import { useNow } from '../hooks/useNow'
 import { useUserDoc } from '../hooks/useUserDoc'
 import { CAT_COLORS } from '../lib/defaults'
@@ -23,6 +24,7 @@ import {
   peakWindowStart,
   planEqualsReality,
 } from '../lib/metrics'
+import { weeklyTargets } from '../lib/labels-core'
 import { toast } from '../lib/toast'
 import type { DayDoc, DayRow, Session, Slot, WorkCat } from '../types'
 
@@ -58,6 +60,7 @@ function slotStyle(s: Slot | undefined, kind: 'plan' | 'actual'): { className: s
 export default function Track() {
   const { user } = useAuth()
   const { settings } = useUserDoc()
+  const { all: activityLabels } = useLabels('activity')
   const now = useNow()
   const start = settings.dayStartHour
   const today = dayKey(now, start)
@@ -102,7 +105,7 @@ export default function Track() {
   const weekDays = lastKeys(today, 7).filter((k) => k >= week.start).map(dayOf)
   const spent: Record<string, number> = {}
   for (const c of [...BUDGET_CATS, 'other' as WorkCat]) spent[c] = hoursSpent(weekDays, c)
-  const budget = settings.weeklyBudgetHours
+  const budget = weeklyTargets(activityLabels)
   const daysLeft = 7 - getISODay(parseISO(today))
   const behind = mostBehind(spent, budget)
 

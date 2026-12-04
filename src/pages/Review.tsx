@@ -13,9 +13,12 @@ import { CAT_COLORS } from '../lib/defaults'
 import { dayKey, isoWeek, isoWeekRange, lastKeys, shiftKey } from '../lib/dates'
 import { db } from '../lib/firebase'
 import { formatINR, hoursSpent, planEqualsReality, sumAmounts } from '../lib/metrics'
+import { useLabels } from '../hooks/useLabels'
+import { weeklyTargets } from '../lib/labels-core'
+import { appliesOn } from '../lib/rituals-core'
 import { toast } from '../lib/toast'
 import { safeWrite } from '../lib/write'
-import type { Big3Task, DayDoc, Expense, Habit, Parked, WeekDoc } from '../types'
+import type { Big3Task, DayDoc, Expense, Parked, Ritual, WeekDoc } from '../types'
 
 const BUDGET_CATS = ['college', 'placement', 'exploration', 'startup'] as const
 
@@ -49,7 +52,8 @@ export default function Review() {
 
   const { items: parked } = useCollection<Omit<Parked, 'id'>>('parked')
   const { items: weeks } = useCollection<WeekDoc>('weeks')
-  const { items: habits } = useCollection<Omit<Habit, 'id'>>('habits')
+  const { items: habits } = useCollection<Omit<Ritual, 'id'>>('rituals')
+  const targets = weeklyTargets(useLabels('activity').all)
 
   const week = isoWeekRange(today)
   const { items: weekDays } = useCollection<Partial<DayDoc>>(
@@ -93,8 +97,8 @@ export default function Review() {
   const days = sofar.map((k) => byDate.get(k) ?? {})
   const pr = planEqualsReality(days)
   const activeHabits = habits.filter((h) => !h.archived)
-  const habitPossible = activeHabits.length * sofar.length
-  const habitKept = sofar.reduce((sum, k) => sum + activeHabits.filter((h) => byDate.get(k)?.habits?.[h.id]).length, 0)
+  const habitPossible = sofar.reduce((sum, k) => sum + activeHabits.filter((h) => appliesOn(h, k)).length, 0)
+  const habitKept = sofar.reduce((sum, k) => sum + activeHabits.filter((h) => appliesOn(h, k) && byDate.get(k)?.habits?.[h.id]).length, 0)
   const weekSpend = sumAmounts(weekExpenses.filter((e) => e.date <= week.end))
   const weeklyShare = Math.round((settings.monthlyBudget * 7) / 30)
 
@@ -184,7 +188,7 @@ export default function Review() {
                     <span className="font-mono text-[11px] tracking-[0.08em] text-muted">TIME BUDGET</span>
                     {BUDGET_CATS.map((c) => {
                       const spent = hoursSpent(days, c)
-                      const planned = settings.weeklyBudgetHours[c] ?? 0
+                      const planned = targets[c]
                       return (
                         <div key={c} className="grid grid-cols-[96px_minmax(0,1fr)_64px] gap-2.5 items-center">
                           <span className="text-[13px] font-semibold">{c}</span>

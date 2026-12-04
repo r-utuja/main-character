@@ -174,12 +174,22 @@ function anyDone(d: HabitDay): boolean {
   return Object.keys(d.habits ?? {}).length > 0 || (d.mvdDone ?? []).some(Boolean)
 }
 
+/** Whether a ritual applies `offset` days before today. */
+export type Scheduled = (offset: number) => boolean
+const always: Scheduled = () => true
+
 /**
- * Habit streak: consecutive days done. One missed day is forgiven (never miss twice); two misses in a row end it.
- * Today not being done yet never breaks it. An MVD day with at least one habit or MVD task done protects every streak.
+ * Ritual streak: consecutive scheduled days done. One missed day is forgiven (never miss twice); two misses in a row end it.
+ * Days the ritual doesn't apply to are skipped. Today not being done yet never breaks it.
+ * An MVD day with at least one ritual or tiny to-do done protects every streak.
  * `getDay(offset)` returns the day doc `offset` days before today (0 = today), or undefined if there is none.
  */
-export function habitStreak(habitId: string, getDay: (offset: number) => HabitDay | undefined, maxDays = 60): number {
+export function habitStreak(
+  habitId: string,
+  getDay: (offset: number) => HabitDay | undefined,
+  isScheduled: Scheduled = always,
+  maxDays = 60,
+): number {
   let streak = 0
   let misses = 0
   for (let i = 0; i < maxDays; i++) {
@@ -187,7 +197,7 @@ export function habitStreak(habitId: string, getDay: (offset: number) => HabitDa
     if (d.habits?.[habitId]) {
       streak++
       misses = 0
-    } else if (i === 0) {
+    } else if (i === 0 || !isScheduled(i)) {
       continue
     } else if (d.mvd && anyDone(d)) {
       continue
@@ -198,14 +208,20 @@ export function habitStreak(habitId: string, getDay: (offset: number) => HabitDa
   return streak
 }
 
-/** True when yesterday was a real miss for this habit (so today shows "save it"). */
-export function missedYesterday(habitId: string, getDay: (offset: number) => HabitDay | undefined): boolean {
-  const y = getDay(1)
+/** True when the last scheduled day before today was a real miss (so today shows "save it"). */
+export function missedYesterday(
+  habitId: string,
+  getDay: (offset: number) => HabitDay | undefined,
+  isScheduled: Scheduled = always,
+): boolean {
+  let last = 1
+  while (last <= 7 && !isScheduled(last)) last++
+  const y = getDay(last)
   if (!y) return false
   if (y.habits?.[habitId]) return false
   if (y.mvd && anyDone(y)) return false
   // only a miss if there was a streak to save
-  return habitStreak(habitId, (o) => getDay(o + 1)) > 0
+  return habitStreak(habitId, (o) => getDay(o + last), (o) => isScheduled(o + last)) > 0
 }
 
 // ---- sprints, tickets, epics ----

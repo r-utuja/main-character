@@ -260,3 +260,22 @@ describe('money', () => {
     expect(spendNudge({})).toBeNull()
   })
 })
+
+describe('rituals with off days', () => {
+  const done = { habits: { h: 'full' as const } }
+  const make = (days: Array<typeof done | undefined>) => (o: number) => days[o]
+  it('skips unscheduled days instead of counting them as misses', () => {
+    const scheduled = (o: number) => o !== 1 && o !== 2
+    expect(habitStreak('h', make([done, undefined, undefined, done]), scheduled)).toBe(2)
+    expect(habitStreak('h', make([done, undefined, undefined, done]))).toBe(1)
+  })
+  it('looks at the last scheduled day for "save it"', () => {
+    const scheduled = (o: number) => o !== 1
+    expect(missedYesterday('h', (o) => (o === 2 ? {} : o === 3 ? done : undefined), scheduled)).toBe(true)
+    expect(missedYesterday('h', (o) => (o === 2 ? done : undefined), scheduled)).toBe(false)
+  })
+  it('is calm when a ritual is never scheduled', () => {
+    expect(habitStreak('h', () => undefined, () => false)).toBe(0)
+    expect(missedYesterday('h', () => undefined, () => false)).toBe(false)
+  })
+})

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Tick } from './Tick'
 import { dismissToast, subscribeToasts, type ToastMsg } from '../../lib/toast'
 
 export function ToastHost() {
@@ -15,6 +16,7 @@ export function ToastHost() {
           className="text-left bg-surface border-[1.5px] border-line-strong rounded-btn px-4 py-3 text-sm font-semibold text-text"
         >
           {t.text}
+          {t.tick && <Tick className="inline-block ml-2 text-lime align-[-2px]" />}
         </button>
       ))}
     </div>

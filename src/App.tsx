@@ -75,7 +75,7 @@ export default function App() {
             <Route path="track" element={<Page><Track /></Page>} />
             <Route path="money" element={<Page><Money /></Page>} />
             <Route path="review" element={<Page><Review /></Page>} />
-            <Route path="settings" element={<Page><Settings /></Page>} />
+            <Route path="settings/:section?" element={<Page><Settings /></Page>} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

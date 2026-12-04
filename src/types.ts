@@ -5,6 +5,9 @@ export type SlotCat = WorkCat | 'sleep' | 'leak'
 export type Priority = 'high' | 'med' | 'low'
 export type TicketStatus = 'todo' | 'progress' | 'review' | 'done'
 export type TimerMode = 'focus' | 'short' | 'long'
+export type LabelKind = 'activity' | 'money' | 'priority'
+export type TaskStatus = 'todo' | 'ongoing' | 'review' | 'done'
+export type MigrationStep = 'base' | 'tasks' | 'time' | 'money'
 
 export interface PomodoroSettings {
   focus: number
@@ -39,10 +42,15 @@ export interface UserDoc {
   wipLimit: number
   ticketCounters: Record<'COL' | 'PLC' | 'EXP' | 'STR' | 'OTH', number>
   activeTimer?: ActiveTimer | null
+  /** 2 once every v2 migration step has run. */
+  schemaVersion?: number
+  migrated?: Partial<Record<MigrationStep, boolean>>
 }
 
 export interface Slot {
   cat: SlotCat
+  /** v2: activity label id. `label` below is the free-text note. */
+  labelId?: string
   label?: string
   ifThen?: string
 }
@@ -66,13 +74,47 @@ export interface DayDoc {
   journal: { win: string; lesson: string; tomorrow: string }
 }
 
-export interface Habit {
+export interface Label {
+  id: string
+  kind: LabelKind
+  name: string
+  color: string
+  order: number
+  archived: boolean
+  /** activity labels only */
+  isLeak?: boolean
+  /** activity labels only, hours per week */
+  weeklyTargetHours?: number
+}
+
+export interface Ritual {
   id: string
   name: string
   icon: string
   color: string
   tiny: string
+  /** ISO weekdays it applies to: 1 = Monday ... 7 = Sunday. */
+  days: number[]
   order: number
+  archived: boolean
+}
+
+/** A v1 habit document, only read by the migration. */
+export type Habit = Omit<Ritual, 'days'>
+
+export interface Task {
+  id: string
+  title: string
+  labelId?: string
+  priorityId?: string
+  status: TaskStatus
+  order: number
+  deadline?: string
+  planId?: string
+  note?: string
+  createdAt: number
+  startedAt?: number
+  doneAt?: number
   archived: boolean
 }
 
@@ -118,6 +160,7 @@ export interface Epic {
 
 export interface Session {
   id: string
+  labelId?: string
   date: string
   start: number
   end: number
@@ -129,6 +172,7 @@ export interface Session {
 
 export interface Expense {
   id: string
+  labelId?: string
   date: string
   ts: number
   amount: number

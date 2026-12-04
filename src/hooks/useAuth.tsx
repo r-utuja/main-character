@@ -1,8 +1,9 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import { onAuthStateChanged, signInWithPopup, signOut as fbSignOut, type User } from 'firebase/auth'
-import { collection, doc, getDoc, writeBatch } from 'firebase/firestore'
+import { doc, getDoc, setDoc } from 'firebase/firestore'
 import { auth, db, firebaseConfigured, googleProvider } from '../lib/firebase'
-import { STARTER_HABITS, defaultUserDoc } from '../lib/defaults'
+import { defaultUserDoc } from '../lib/defaults'
+import { runMigration } from '../lib/migrate'
 import { safeWrite } from '../lib/write'
 
 interface AuthState {
@@ -19,18 +20,13 @@ const AuthContext = createContext<AuthState>({
   signOut: async () => {},
 })
 
-/** First sign-in: create users/{uid} with defaults plus the 5 starter habits. */
+/** First sign-in: create users/{uid} with defaults. Labels and rituals are seeded by the migration. */
 async function ensureUserDoc(user: User) {
   const userRef = doc(db, 'users', user.uid)
   const snap = await getDoc(userRef)
   if (snap.exists()) return
-  const batch = writeBatch(db)
   const name = user.displayName?.split(' ')[0]?.toLowerCase() || 'friend'
-  batch.set(userRef, defaultUserDoc(name, user.email ?? ''))
-  for (const habit of STARTER_HABITS) {
-    batch.set(doc(collection(db, 'users', user.uid, 'habits')), habit)
-  }
-  await batch.commit()
+  await setDoc(userRef, defaultUserDoc(name, user.email ?? ''))
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -42,7 +38,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return onAuthStateChanged(auth, (next) => {
       setUser(next)
       setLoading(false)
-      if (next) void safeWrite(() => ensureUserDoc(next), "couldn't set up your workspace. check your connection.")
+      if (next) {
+        void safeWrite(async () => {
+          await ensureUserDoc(next)
+          await runMigration(next.uid)
+        }, "couldn't set up your workspace. check your connection.")
+      }
     })
   }, [])
 
