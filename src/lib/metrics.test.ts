@@ -1,11 +1,17 @@
 import { describe, expect, it } from 'vitest'
-import { behindTarget, focusedHours, peakWindowStart } from './metrics'
+import { behindTarget, countedSessions, focusedMinutes, peakWindowStart } from './metrics'
 import { weekRange } from './dates'
 
 describe('focus and targets', () => {
-  it('sums minutes into hours and handles empty', () => {
-    expect(focusedHours([{ minutes: 25 }, { minutes: 35 }])).toBe(1)
-    expect(focusedHours([])).toBe(0)
+  it('counts each session once and sums only real minutes since the reset', () => {
+    const sessions = [
+      { end: 100, minutes: 25, actualMin: 25 },
+      { end: 200, minutes: 25, actualMin: 7 },
+      { end: 300, minutes: 30 },
+    ]
+    expect(countedSessions(sessions, 100)).toHaveLength(2)
+    expect(focusedMinutes(countedSessions(sessions, 100))).toBe(37)
+    expect(focusedMinutes([])).toBe(0)
   })
   it('finds the busiest 3-hour window, wrapping midnight', () => {
     const at = (h: number) => ({ start: new Date(2026, 10, 20, h, 10).getTime() })

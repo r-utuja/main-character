@@ -149,3 +149,9 @@ Where the spec was ambiguous, the simplest option matching the mockups was chose
 - Wins are the ones you wrote ("a win from today", plus any added by hand before v3). Finished to-dos no longer count as wins.
 - Satisfaction (1–10) is spread over the same five colours in the month mosaic.
 - Old prompt answers and journal lines stay readable in the month's day reader. Stored prompt deck settings are ignored.
+
+## v3, phase F: pomodoro counting
+
+- Count = focus sessions since the last count reset; time = the sum of their real minutes. Breaks are never saved.
+- "done early" while paused ends the timeline block at the moment you press it.
+- "logs as" can be left empty. Money entries with no label (or a removed one) show as "no label".

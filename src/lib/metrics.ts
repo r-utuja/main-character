@@ -6,9 +6,9 @@ export function countedSessions<T extends { end: number }>(sessions: T[], resetA
   return sessions.filter((s) => s.end > resetAt)
 }
 
-/** Sum of session minutes / 60. */
-export function focusedHours(sessions: Pick<Session, 'minutes'>[]): number {
-  return sessions.reduce((sum, s) => sum + s.minutes, 0) / 60
+/** Real focused minutes. Only focus sessions are ever saved, so breaks never count. */
+export function focusedMinutes(sessions: Pick<Session, 'minutes' | 'actualMin'>[]): number {
+  return sessions.reduce((sum, s) => sum + (s.actualMin ?? s.minutes), 0)
 }
 
 /** Start hour of the 3-hour window (wrapping past midnight) holding the most session starts, or null with no sessions. */

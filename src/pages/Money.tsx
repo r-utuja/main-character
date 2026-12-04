@@ -47,7 +47,7 @@ export default function Money() {
   const [editing, setEditing] = useState<Expense | null>(null)
 
   const sorted = [...expenses].sort((a, b) => b.ts - a.ts)
-  const labelId = picked ?? (sorted[0] ? expenseLabelId(sorted[0]) : (labels.all[0]?.id ?? 'money-other'))
+  const labelId = picked ?? (sorted[0] ? expenseLabelId(sorted[0]) : (labels.all[0]?.id ?? ''))
 
   const month = expenses.filter((e) => e.date >= monthStart && e.date <= today)
   const todayList = sorted.filter((e) => e.date === today)

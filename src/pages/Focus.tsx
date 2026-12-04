@@ -13,8 +13,8 @@ import { useUserDoc } from '../hooks/useUserDoc'
 import { LabelPicker } from '../components/labels/LabelPicker'
 import { Button } from '../components/ui/Button'
 import { Modal } from '../components/ui/Modal'
-import { dayKey, formatTime } from '../lib/dates'
-import { countedSessions } from '../lib/metrics'
+import { dayKey, formatDuration, formatTime } from '../lib/dates'
+import { countedSessions, focusedMinutes } from '../lib/metrics'
 import { setStatus } from '../lib/tasks'
 import { db } from '../lib/firebase'
 import { formatClock, remainingFor, totalFor } from '../lib/timer'
@@ -87,10 +87,10 @@ export default function Focus() {
 
   const counted = countedSessions(sessions, settings.pomodoroCountResetAt)
   const doneCount = counted.length
-  const doneMin = counted.reduce((s, x) => s + x.minutes, 0)
+  const doneMin = focusedMinutes(counted)
   const goal = Math.max(1, pomo.dailyGoal)
   const openParked = parked.filter((p) => !p.cleared).sort((a, b) => a.createdAt - b.createdAt)
-  const labelId = timer.labelId ?? timer.cat ?? 'other'
+  const labelId = timer.labelId ?? timer.cat ?? ''
 
   const doneEarly = () => {
     const task = tasks.find((t) => t.id === timer.taskId && t.status !== 'done')
@@ -216,7 +216,7 @@ export default function Focus() {
 
           <div className="flex flex-col gap-2">
             <span className="font-mono text-[11px] tracking-[0.08em] text-muted">LOGS AS</span>
-            <LabelPicker kind="activity" value={labelId} onChange={setLabel} />
+            <LabelPicker kind="activity" value={labelId} onChange={setLabel} clearable />
           </div>
 
           <div className="flex gap-3">
@@ -256,7 +256,7 @@ export default function Focus() {
             <div className="flex items-baseline gap-2.5">
               <span className="font-display text-[52px] font-extrabold tracking-[-0.04em] leading-none text-lime">{doneCount}</span>
               <span className="font-display text-xl font-bold text-muted">
-                pomodoros · {Math.floor(doneMin / 60)}h {String(doneMin % 60).padStart(2, '0')}m
+                pomodoro{doneCount === 1 ? '' : 's'} · {formatDuration(doneMin * 60000)} focused
               </span>
             </div>
             <div className="flex gap-[5px]" role="img" aria-label={`${doneCount} of ${goal} pomodoros done today`}>

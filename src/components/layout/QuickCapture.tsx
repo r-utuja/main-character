@@ -82,7 +82,7 @@ export function QuickCapture() {
         return
       }
       const amount = parseInt(m[1].replace(/,/g, ''), 10)
-      const labelId = money.all.find((l) => l.id === 'money-other')?.id ?? money.all[0]?.id ?? 'money-other'
+      const labelId = money.all.find((l) => l.id === 'money-other')?.id ?? money.all[0]?.id ?? ''
       const ok = await safeWrite(() => addDoc(collection(db, 'users', uid, 'expenses'), { date: today, ts: new Date().getTime(), amount, labelId, note: m[2].trim() }))
       if (!ok) return
       toast('expense logged.')
