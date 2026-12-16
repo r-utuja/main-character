@@ -85,6 +85,7 @@ src/
 └── ai/           reserved extension points for future AI features
 docs/
 ├── SPEC.md       product spec (v3)
+├── product-spec-and-build-guide.pdf  original spec document
 └── DECISIONS.md  decision log: every ambiguity and how it was resolved
 design-reference/ HTML design mockups
 firestore.rules   per-user security rules
